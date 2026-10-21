@@ -86,6 +86,10 @@ QtObject {
     function selectSession(id) { currentId = id }
     function sendDraft() { draft = "" }
     function send(text) {}
+    function insertPrompt(text) {
+        draft = draft === "" ? text : draft + "\n" + text
+        composeRequested()
+    }
     function abort() {}
     function renameSession(id, title) {}
     function deleteSession(id) {}

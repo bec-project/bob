@@ -14,6 +14,7 @@ endfunction()
 
 bob_test(tst_bobsession bobcore)
 bob_test(tst_chatclient bobcore)
+bob_test(tst_mcp bobcore)
 bob_test(tst_logic bobbackend)
 bob_test(tst_chat bobbackend)
 bob_test(tst_markdown bobbackend)
