@@ -37,6 +37,7 @@ qt_add_qml_module(bob-gui
         QuestionCard.qml
         RequestCard.qml
         Requests.qml
+        RestartDialog.qml
         ScrollArea.qml
         SelectableText.qml
         SessionRow.qml
