@@ -3,7 +3,7 @@
   "private": true,
   "devDependencies": {
     "semantic-release": "^25.0.0",
-    "@semantic-release/exec": "^7.0.0",
+    "@semantic-release/exec": "^8.0.0",
     "conventional-changelog-conventionalcommits": "^9.0.0"
   }
 }
