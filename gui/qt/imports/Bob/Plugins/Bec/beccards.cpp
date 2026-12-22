@@ -831,26 +831,37 @@ QJsonObject buildCard(const QString &tool, const QJsonObject &answer)
 
 QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
 {
+    // What became of a scan the server took, by the status it reports
+    struct Outcome
+    {
+        QString tone;
+        QString text;
+    };
+    static const QHash<QString, Outcome> outcomes{
+        {"queued", {"ok", "is in the queue."}},
+        {"running", {"ok", "is running."}},
+        {"completed", {"ok", "is finished."}},
+        {"aborted", {"error", "was aborted."}},
+        {"alarm", {"error", "raised an alarm."}},
+        {"timeout", {"warn", "had not finished when the tool stopped waiting; it may still be running."}},
+        {"never_queued", {"error", "was accepted but never reached the queue."}},
+        {"undecided", {"warn", "was submitted, but the scan server has not answered yet."}}};
+
     QString tone;
     QString summary;
     const bool submitted = truthy(result.value("submitted"));
     const bool rejected = result.value("accepted") == QJsonValue(false);
     if (submitted && !rejected) {
-        tone = QStringLiteral("ok");
-        summary = QStringLiteral("Scan submitted to the queue.");
-        const QJsonValue status = result.value("status");
         const QJsonValue number = result.value("scan_number");
-        if (status == QJsonValue("running") && given(number))
-            summary = "Scan #" + str(number) + " is running.";
-        else if (given(number))
-            summary = "Scan #" + str(number) + " is in the queue.";
-        else if (status == QJsonValue("queued"))
-            summary = QStringLiteral("Scan accepted and queued; it gets its number when it starts.");
-        else if (status == QJsonValue("undecided")) {
-            tone = QStringLiteral("warn");
-            summary = QStringLiteral("Submitted, but the scan server has not answered yet.");
-        } else if (truthy(status))
-            summary += " Status: " + str(status) + ".";
+        const QString scan = given(number) ? "Scan #" + str(number) : QStringLiteral("The scan");
+        const QString status = str(orElse(result.value("status"), QStringLiteral("queued")));
+        const Outcome outcome = outcomes.value(status, {"neutral", "was submitted; its status is " + status + "."});
+        tone = outcome.tone;
+        summary = scan + " " + outcome.text;
+        if (truthy(result.value("reason")))
+            summary += " Reason: " + str(result.value("reason")) + ".";
+        if (truthy(result.value("error")))
+            summary += " " + str(result.value("error"));
     } else if (submitted) {
         tone = QStringLiteral("error");
         summary = ("The scan server rejected the scan: " + str(orElse(result.value("guard_message"), QString()))).trimmed();
@@ -865,6 +876,14 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
         if (given(value))
             append(card, "stats", QJsonObject{{"label", underscoresToSpaces(QString::fromLatin1(key))}, {"value", str(value).left(13)}});
     }
+    for (const QJsonValue &entry : array(result.value("alarms"))) {
+        const QJsonObject alarm = entry.toObject();
+        const QString device = truthy(alarm.value("device")) ? text(alarm.value("device")) + ": " : QString();
+        append(card, "findings", QJsonObject{{"severity", "error"}, {"tone", "error"}, {"next", ""},
+                                             {"text", device + str(orElse(alarm.value("message"), alarm.value("exception_type")))}});
+    }
+    if (truthy(result.value("file_path")))
+        append(card, "lines", QJsonObject{{"text", str(result.value("file_path"))}, {"tone", "neutral"}, {"meta", "data file"}});
     return card;
 }
 

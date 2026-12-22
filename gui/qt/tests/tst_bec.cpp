@@ -122,14 +122,48 @@ private slots:
                  QString("scans.grid_scan(dev.samx, -2, 2, 5, md={'sample': 'Fe'}, positions=None)"));
     }
 
+    void wordsTheSubmissionResult_data()
+    {
+        QTest::addColumn<QByteArray>("result");
+        QTest::addColumn<QString>("summary");
+        QTest::addColumn<QString>("tone");
+        QTest::newRow("not waited for") << QByteArray(R"({"submitted": true, "accepted": true})") << "The scan is in the queue." << "ok";
+        QTest::newRow("queued") << QByteArray(R"({"submitted": true, "status": "queued", "scan_number": 12})")
+                                << "Scan #12 is in the queue." << "ok";
+        QTest::newRow("running") << QByteArray(R"({"submitted": true, "status": "running", "scan_number": 12})")
+                                 << "Scan #12 is running." << "ok";
+        QTest::newRow("completed") << QByteArray(R"({"submitted": true, "accepted": true, "status": "completed", "scan_number": 12})")
+                                   << "Scan #12 is finished." << "ok";
+        QTest::newRow("aborted") << QByteArray(R"({"submitted": true, "accepted": true, "status": "aborted", "reason": "user", "scan_number": 12})")
+                                 << "Scan #12 was aborted. Reason: user." << "error";
+        QTest::newRow("alarm") << QByteArray(R"({"submitted": true, "accepted": true, "status": "alarm", "error": "LimitError: samx", "scan_number": 12})")
+                               << "Scan #12 raised an alarm. LimitError: samx" << "error";
+        QTest::newRow("timeout") << QByteArray(R"({"submitted": true, "accepted": true, "status": "timeout", "scan_number": 12})")
+                                 << "Scan #12 had not finished when the tool stopped waiting; it may still be running." << "warn";
+        QTest::newRow("never queued") << QByteArray(R"({"submitted": true, "accepted": true, "status": "never_queued"})")
+                                      << "The scan was accepted but never reached the queue." << "error";
+        QTest::newRow("undecided") << QByteArray(R"({"submitted": true, "accepted": null, "status": "undecided"})")
+                                   << "The scan was submitted, but the scan server has not answered yet." << "warn";
+        QTest::newRow("unknown") << QByteArray(R"({"submitted": true, "status": "parked", "scan_number": 12})")
+                                 << "Scan #12 was submitted; its status is parked." << "neutral";
+        QTest::newRow("rejected") << QByteArray(R"({"submitted": true, "accepted": false, "guard_message": "locked"})")
+                                  << "The scan server rejected the scan: locked" << "error";
+        QTest::newRow("refused") << QByteArray(R"({"submitted": false, "error": "unknown scan type 'x'"})") << "unknown scan type 'x'" << "error";
+    }
     void wordsTheSubmissionResult()
     {
-        QCOMPARE(scanResultCard(json("{\"submitted\": true, \"status\": \"running\", \"scan_number\": 12}"), "scans.acquire()")
-                     .value("summary").toString(),
-                 QString("Scan #12 is running."));
-        QCOMPARE(scanResultCard(json("{\"submitted\": true, \"accepted\": false, \"guard_message\": \"locked\"}"), "x")
-                     .value("tone").toString(),
-                 QString("error"));
+        QFETCH(QByteArray, result);
+        const QJsonObject card = scanResultCard(json(result), "scans.acquire()");
+        QTEST(card.value("summary").toString(), "summary");
+        QTEST(card.value("tone").toString(), "tone");
+    }
+
+    void showsAFailedScansAlarmsAndFile()
+    {
+        const QJsonObject card = scanResultCard(json(R"({"submitted": true, "accepted": true, "status": "aborted", "scan_number": 12,
+            "alarms": [{"severity": "MAJOR", "device": "samx", "message": "limit reached"}], "file_path": "/data/S00012_master.h5"})"), "x");
+        QCOMPARE(card.value("findings").toArray().first().toObject().value("text").toString(), QString("samx: limit reached"));
+        QCOMPARE(card.value("lines").toArray().first().toObject().value("text").toString(), QString("/data/S00012_master.h5"));
     }
 
     void drawsAToolRowForEachState()
