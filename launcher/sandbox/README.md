@@ -133,7 +133,8 @@ which makes sure the broker runs, starting a detached one with this bob.toml whe
 and prints one JSON line, `{"socket": "<path>"}`. The client then connects to that socket, sends
 one JSON line `{"consumer": "<name>", "pid": <pid>, "config": "<absolute bob.toml>"}` and reads
 one line back once bob is up: `{"connection": {...}, "config": "...", "consumers": <n>}` or
-`{"error": "..."}`. bob is up once OpenCode answers `/global/health` for its generated
+`{"error": "..."}`. An error with `"retry": true` only says that this broker was just stopping:
+the client starts over with the command above. bob is up once OpenCode answers `/global/health` for its generated
 password. A bob that is already running keeps its own configuration; the reply's
 `config` names it; a client that wants another bob.toml first sends `{"stop": true, "reason":
 "<text>"}`, which stops bob for every client and ends the broker, and then joins again. The

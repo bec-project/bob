@@ -410,6 +410,20 @@ func TestStopWithoutBobJustEndsTheBroker(t *testing.T) {
 	}
 }
 
+func TestStoppingBrokerTellsAClientToRetry(t *testing.T) {
+	b := newBroker(&fakeLifecycle{}, sandbox.Options{}, "/etc/bob.toml", time.Minute, io.Discard)
+	defer b.idle.Stop()
+	b.requestStop("")
+	client, server := net.Pipe()
+	defer client.Close()
+	go b.handle(server)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if reply, _, err := lease(ctx, client, "gui", "/etc/bob.toml"); err == nil || !reply.Retry {
+		t.Fatalf("reply %+v, %v", reply, err)
+	}
+}
+
 func TestBrokerOutlastsBriefCheckFailures(t *testing.T) {
 	// slow enough that a good check comes back long before the limit of failures in a row
 	fastHealthChecks(t, 25*time.Millisecond)
@@ -449,9 +463,9 @@ func TestBrokerOutlastsBriefCheckFailures(t *testing.T) {
 func TestStartFailureReachesEveryClient(t *testing.T) {
 	manager := &fakeLifecycle{failure: errors.New("find bwrap on PATH; install bubblewrap")}
 	run := startBroker(t, manager, time.Second)
-	_, _, err := consume(t, run.socket, "gui")
-	if err == nil || !strings.Contains(err.Error(), "install bubblewrap") {
-		t.Fatalf("consumer did not get the start error: %v", err)
+	reply, _, err := consume(t, run.socket, "gui")
+	if err == nil || !strings.Contains(err.Error(), "install bubblewrap") || reply.Retry {
+		t.Fatalf("consumer got %+v, %v instead of a lasting start error", reply, err)
 	}
 	select {
 	case <-run.done:

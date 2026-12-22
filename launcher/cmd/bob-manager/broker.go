@@ -8,13 +8,14 @@ package main
 // socket and sends one JSON line, {"consumer": "<name>", "pid": <pid>, "config": "<absolute
 // bob.toml>"}. The broker starts bob for the first client and answers every client with
 // {"connection": {...}, "config": "<its bob.toml>", "consumers": <n>} or {"error": "<text>"}
-// once bob is up. A client holds its lease for as long as it keeps the connection open, so a
-// client that crashes ends its lease with it. A client can also send {"stop": true, "reason":
-// "<text>"} instead, to stop bob for every client (to start it again with another bob.toml, say).
-// When bob stops while clients hold it, each gets {"stopped": "<why>"} before its lease closes. The linger time after the last lease ends, the
-// broker stops bob and exits. It also checks that bob still runs: once its sandbox or one of its
-// host MCP servers exited, the broker closes every lease, cleans up and exits, so the next client
-// starts a new bob.
+// once bob is up; an error with "retry": true only says that this broker was stopping, and the
+// client starts over from the locator. A client holds its lease for as long as it keeps the
+// connection open, so a client that crashes ends its lease with it. A client can also send
+// {"stop": true, "reason": "<text>"} instead, to stop bob for every client (to start it again with
+// another bob.toml, say). When bob stops while clients hold it, each gets {"stopped": "<why>"}
+// before its lease closes. The linger time after the last lease ends, the broker stops bob and
+// exits. It also checks that bob still runs: once its sandbox or one of its host MCP servers
+// exited, the broker closes every lease, cleans up and exits, so the next client starts a new bob.
 
 import (
 	"bufio"
@@ -94,6 +95,8 @@ type brokerReply struct {
 	Config     string              `json:"config,omitempty"`
 	Consumers  int                 `json:"consumers,omitempty"`
 	Error      string              `json:"error,omitempty"`
+	// Retry marks an Error that only came from a broker that was stopping.
+	Retry bool `json:"retry,omitempty"`
 	// Stopped says why bob stopped, to clients that held it, and to the client that stopped it.
 	Stopped string `json:"stopped,omitempty"`
 }
@@ -335,7 +338,7 @@ func (b *broker) handle(conn net.Conn) {
 	select {
 	case <-b.stop:
 		b.mu.Unlock()
-		_ = json.NewEncoder(conn).Encode(brokerReply{Error: "bob is shutting down; try again"})
+		_ = json.NewEncoder(conn).Encode(brokerReply{Error: "bob is shutting down; try again", Retry: true})
 		return
 	default:
 	}
