@@ -144,7 +144,7 @@ public:
     Q_INVOKABLE void rejectQuestion(const QString &id);
     // Summarises the open chat so the next prompts start from a short context.
     Q_INVOKABLE void compact();
-    // Undoes a user message and everything after it, workspace files included.
+    // Undoes a user message and everything after it; file changes too, in a workspace with git.
     Q_INVOKABLE void revert(const QString &messageID);
     Q_INVOKABLE void unrevert();
     // Adds text to the draft and focuses the composer, without sending.

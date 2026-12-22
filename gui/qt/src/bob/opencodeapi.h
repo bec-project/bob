@@ -74,7 +74,8 @@ public:
     void compact(const QString &sessionID, const ModelRef &model, ApiCallback done);
     // Files the chat changed in the workspace, or those one message changed.
     void diff(const QString &sessionID, const QString &messageID, ApiCallback done);
-    // Undoes a message and everything after it, files included, until the next prompt.
+    // Undoes a message and everything after it until the next prompt. OpenCode takes file changes
+    // back too when the workspace has git, which it keeps its snapshots with.
     void revert(const QString &sessionID, const QString &messageID, ApiCallback done);
     void unrevert(const QString &sessionID, ApiCallback done);
     // A new chat with this chat's messages before messageID (all of them without one).

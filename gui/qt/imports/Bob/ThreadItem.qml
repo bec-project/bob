@@ -93,7 +93,9 @@ Item {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: qsTr("Undone from here, workspace files included. Your next message replaces it.")
+                    text: Chat.changes.some(change => change.undone)
+                        ? qsTr("Undone from here, file changes included. Your next message replaces it.")
+                        : qsTr("Undone from here. Your next message replaces it.")
                     color: Theme.text2
                     font.pixelSize: 13
                     wrapMode: Text.Wrap

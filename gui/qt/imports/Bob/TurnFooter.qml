@@ -65,7 +65,8 @@ Flow {
             box: 26
             iconName: "undo"
             iconSize: 14
-            tip: qsTr("Undo this message and everything after it, including file changes")
+            tip: Chat.changedFiles > 0 ? qsTr("Undo this message and everything after it, including file changes")
+                                       : qsTr("Undo this message and everything after it")
             onClicked: Chat.revert(footer.item.userID)
         }
     }
