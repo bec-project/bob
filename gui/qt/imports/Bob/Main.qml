@@ -15,6 +15,8 @@ ApplicationWindow {
     title: "bob"
     color: Theme.bg
     font.pixelSize: Theme.fontSize
+    // a closing dialog gives the keyboard to the window when the one that had it is gone
+    onActiveFocusItemChanged: if (activeFocusItem === contentItem) content.focus = true
 
     palette {
         window: Theme.bg
@@ -39,7 +41,9 @@ ApplicationWindow {
     }
 
     Loader {
+        id: content
         anchors.fill: parent
+        focus: true
         // Every tooltip in the app is this shared one. It shows names, paths and errors as they are,
         // never as markup.
         Component.onCompleted: (ToolTip.toolTip.contentItem as Text).textFormat = Text.PlainText

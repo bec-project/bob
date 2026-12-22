@@ -41,15 +41,12 @@ Item {
             composer.showDraft()
         }
         function onComposeRequested() {
-            input.forceActiveFocus()
+            scroll.focus = true
         }
     }
     readonly property string sessionId: Chat.currentId
-    onSessionIdChanged: input.forceActiveFocus()
-    Component.onCompleted: {
-        showDraft()
-        input.forceActiveFocus()
-    }
+    onSessionIdChanged: scroll.focus = true
+    Component.onCompleted: showDraft()
 
     ColumnLayout {
         id: column
@@ -102,10 +99,13 @@ Item {
 
                 ScrollView {
                     id: scroll
+                    // never forced: an open dialog keeps the keyboard, and hands it over when it closes
+                    focus: true
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(260, Math.max(48, input.implicitHeight))
                     TextArea {
                         id: input
+                        focus: true
                         topPadding: 12
                         leftPadding: 14
                         rightPadding: 14
