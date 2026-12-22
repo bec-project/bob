@@ -6,7 +6,10 @@ ComboBox {
     id: control
 
     property string tip
+    // opened by the mouse: the list has the keyboard only while it is open
+    property bool lent: false
 
+    focusPolicy: Qt.TabFocus
     implicitHeight: 28
     implicitWidth: Math.min(220, Math.max(90, contentWidth + 36))
     readonly property real contentWidth: metrics.advanceWidth
@@ -83,5 +86,11 @@ ComboBox {
             color: Theme.surface
             border.color: Theme.border
         }
+        onAboutToShow: {
+            control.lent = !control.activeFocus
+            if (control.lent)
+                control.forceActiveFocus(Qt.PopupFocusReason)
+        }
+        onClosed: if (control.lent) control.focus = false
     }
 }
