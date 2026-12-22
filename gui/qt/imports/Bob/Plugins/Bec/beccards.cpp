@@ -691,7 +691,15 @@ QJsonObject incident(const QJsonValue &entry)
         context.append(logLine(record));
     for (const QJsonValue &record : array(raw.value("after")))
         context.append(logLine(record));
+    const QString message = str(orElse(raw.value("message"), QString()));
+    // names the failure while the log moves on: the records of a repeating one, and the numbers in
+    // its message, change
+    static const QRegularExpression numbers(QStringLiteral("(?<!\\w)[-+]?(?:0x)?[\\da-f.-]*\\d[\\da-f.-]*(?!\\w)"),
+                                            QRegularExpression::CaseInsensitiveOption);
+    const QStringList key{str(raw.value("kind")), str(raw.value("title")), truthy(origin) ? where(origin.toObject()) : QString(),
+                          QString(message).replace(numbers, QStringLiteral("#"))};
     QJsonObject item{
+        {"key", key.join(QLatin1Char('\n'))},
         {"ref", str(orElse(raw.value("ref"), QString()))},
         {"title", str(orElse(raw.value("title"), QString()))},
         {"kind", str(orElse(raw.value("kind"), QString()))},
@@ -702,7 +710,7 @@ QJsonObject incident(const QJsonValue &entry)
         {"devices", orElse(raw.value("devices"), QJsonArray())},
         {"scan", scanText},
         {"related", orElse(raw.value("related"), QJsonArray())},
-        {"message", str(orElse(raw.value("message"), QString()))},
+        {"message", message},
         {"likelyCause", str(orElse(raw.value("likely_cause"), QString()))},
         {"suggestion", str(orElse(raw.value("suggestion"), QString()))},
         {"rootCause", truthy(tb) ? str(orElse(traceback.value("root_cause"), QString())) : QString()},

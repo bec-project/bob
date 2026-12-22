@@ -9,6 +9,10 @@ ColumnLayout {
 
     property var incidents: []
     property var actions
+    // the incidents whose records are open, by key: a refresh can move them
+    property var opened: ({})
+    readonly property var blank: ({ key: "", ref: "", title: "", tone: "", count: 0, when: "", message: "", likelyCause: "", suggestion: "",
+                                    services: [], devices: [], scan: "", related: [], context: [] })
 
     spacing: 8
 
@@ -18,11 +22,12 @@ ColumnLayout {
         color: Theme.text3
     }
     Repeater {
-        model: view.incidents
+        model: view.incidents.length
         delegate: Rectangle {
             id: incident
-            required property var modelData
-            property bool open: false
+            required property int index
+            readonly property var info: view.incidents[index] ?? view.blank
+            readonly property bool open: !!view.opened[info.key]
             Layout.fillWidth: true
             implicitHeight: column.implicitHeight + 16
             radius: Theme.radiusSmall
@@ -32,7 +37,7 @@ ColumnLayout {
                 width: 3
                 height: parent.height
                 radius: 1
-                color: Theme.tone(incident.modelData.tone)
+                color: Theme.tone(incident.info.tone)
             }
             ColumnLayout {
                 id: column
@@ -43,7 +48,7 @@ ColumnLayout {
                 RowLayout {
                     spacing: 6
                     Text {
-                        text: incident.modelData.ref
+                        text: incident.info.ref
                         textFormat: Text.PlainText
                         color: Theme.text3
                         font.family: Theme.mono
@@ -51,7 +56,7 @@ ColumnLayout {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: incident.modelData.title
+                        text: incident.info.title
                         textFormat: Text.PlainText
                         color: Theme.text
                         font.weight: Font.DemiBold
@@ -59,11 +64,11 @@ ColumnLayout {
                         elide: Text.ElideRight
                     }
                     Chip {
-                        visible: incident.modelData.count > 1
-                        text: "×" + incident.modelData.count
+                        visible: incident.info.count > 1
+                        text: "×" + incident.info.count
                     }
                     Text {
-                        text: incident.modelData.when
+                        text: incident.info.when
                         textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 12
@@ -71,7 +76,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: incident.modelData.message
+                    text: incident.info.message
                     textFormat: Text.PlainText
                     color: Theme.text2
                     font.family: Theme.mono
@@ -81,11 +86,11 @@ ColumnLayout {
                     elide: Text.ElideRight
                 }
                 Text {
-                    visible: !!incident.modelData.origin
+                    visible: !!incident.info.origin
                     Layout.fillWidth: true
-                    text: incident.modelData.origin
-                          ? qsTr("raised at %1").arg(incident.modelData.origin.where)
-                            + (incident.modelData.origin.code ? "\n" + incident.modelData.origin.code : "")
+                    text: incident.info.origin
+                          ? qsTr("raised at %1").arg(incident.info.origin.where)
+                            + (incident.info.origin.code ? "\n" + incident.info.origin.code : "")
                           : ""
                     textFormat: Text.PlainText
                     color: Theme.text3
@@ -95,30 +100,30 @@ ColumnLayout {
                 }
                 Advice {
                     label: qsTr("Likely cause")
-                    text: incident.modelData.likelyCause
+                    text: incident.info.likelyCause
                 }
                 Advice {
                     label: qsTr("Try")
-                    text: incident.modelData.suggestion
+                    text: incident.info.suggestion
                 }
                 Flow {
                     Layout.fillWidth: true
                     spacing: 6
                     Repeater {
-                        model: incident.modelData.services
+                        model: incident.info.services
                         delegate: Chip { required property string modelData; text: modelData }
                     }
                     Repeater {
-                        model: incident.modelData.devices
+                        model: incident.info.devices
                         delegate: Chip { required property string modelData; text: modelData; tone: "info" }
                     }
                     Chip {
-                        visible: incident.modelData.scan !== ""
-                        text: qsTr("scan %1").arg(incident.modelData.scan)
+                        visible: incident.info.scan !== ""
+                        text: qsTr("scan %1").arg(incident.info.scan)
                     }
                     Text {
-                        visible: incident.modelData.related.length > 0
-                        text: qsTr("with %1").arg(incident.modelData.related.join(", "))
+                        visible: incident.info.related.length > 0
+                        text: qsTr("with %1").arg(incident.info.related.join(", "))
                         textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 12
@@ -132,34 +137,34 @@ ColumnLayout {
                         text: qsTr("Ask about it")
                         small: true
                         onClicked: view.actions.ask(qsTr("Explain BEC log incident %1 (%2, first record %3) and suggest a fix.")
-                            .arg(incident.modelData.ref).arg(incident.modelData.title)
-                            .arg(incident.modelData.firstId !== undefined ? incident.modelData.firstId : "?"))
+                            .arg(incident.info.ref).arg(incident.info.title)
+                            .arg(incident.info.firstId !== undefined ? incident.info.firstId : "?"))
                     }
                     AppButton {
-                        visible: incident.modelData.tracebackRecord !== undefined && !!view.actions && !!view.actions.showCode
+                        visible: incident.info.tracebackRecord !== undefined && !!view.actions && !!view.actions.showCode
                         text: qsTr("Show code")
                         small: true
-                        onClicked: view.actions.showCode(incident.modelData.tracebackRecord)
+                        onClicked: view.actions.showCode(incident.info.tracebackRecord)
                     }
                     AppButton {
-                        visible: incident.modelData.firstId !== undefined && !!view.actions && !!view.actions.showRecords
+                        visible: incident.info.firstId !== undefined && !!view.actions && !!view.actions.showRecords
                         text: qsTr("Show records")
                         small: true
-                        onClicked: view.actions.showRecords(incident.modelData.firstId)
+                        onClicked: view.actions.showRecords(incident.info.firstId)
                     }
                     AppButton {
-                        visible: incident.modelData.context.length > 0
+                        visible: incident.info.context.length > 0
                         text: incident.open ? qsTr("Hide") : qsTr("Records around it")
                         iconName: "chevron"
                         small: true
                         variant: "ghost"
-                        onClicked: incident.open = !incident.open
+                        onClicked: view.opened = Object.assign({}, view.opened, { [incident.info.key]: !incident.open })
                     }
                 }
                 BecLogRecords {
                     visible: incident.open
                     Layout.fillWidth: true
-                    records: incident.modelData.context
+                    records: incident.info.context
                     actions: view.actions
                 }
             }

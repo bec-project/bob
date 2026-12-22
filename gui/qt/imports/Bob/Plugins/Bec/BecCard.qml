@@ -4,8 +4,10 @@ import QtQuick.Layouts
 import Bob
 import Bob.Backend
 
-// One BEC report card (cards.js); sections without content are left out. `actions` gives buttons
+// One BEC report card (beccards.h); sections without content are left out. `actions` gives buttons
 // on findings, incidents and log records ({ask, showCode, showRecords}); without it they stay out.
+// The lists count their items instead of taking them as the model, so that a panel's refresh
+// changes what the rows show and leaves the rows, and where a table is scrolled to, alone.
 ColumnLayout {
     id: view
 
@@ -31,11 +33,12 @@ ColumnLayout {
             font.weight: Font.DemiBold
         }
         Repeater {
-            model: view.card.badges
+            model: view.card.badges.length
             delegate: Chip {
-                required property var modelData
-                text: modelData.text
-                tone: modelData.tone === "neutral" ? "" : modelData.tone
+                required property int index
+                readonly property var badge: view.card.badges[index] ?? { text: "", tone: "" }
+                text: badge.text
+                tone: badge.tone === "neutral" ? "" : badge.tone
             }
         }
     }
@@ -121,9 +124,10 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
         Repeater {
-            model: view.card.stats
+            model: view.card.stats.length
             delegate: Rectangle {
-                required property var modelData
+                required property int index
+                readonly property var stat: view.card.stats[index] ?? { label: "", value: "" }
                 implicitWidth: Math.max(72, statColumn.implicitWidth + 20)
                 implicitHeight: statColumn.implicitHeight + 12
                 radius: Theme.radiusSmall
@@ -133,14 +137,14 @@ ColumnLayout {
                     x: 10
                     y: 6
                     Text {
-                        text: modelData.value
+                        text: stat.value
                         textFormat: Text.PlainText
-                        color: view.toneColor(modelData.tone)
+                        color: view.toneColor(stat.tone)
                         font.pixelSize: 15
                         font.weight: Font.DemiBold
                     }
                     Text {
-                        text: modelData.label
+                        text: stat.label
                         textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 11
@@ -151,10 +155,11 @@ ColumnLayout {
     }
 
     Repeater {
-        model: view.card.findings
+        model: view.card.findings.length
         delegate: Rectangle {
             id: finding
-            required property var modelData
+            required property int index
+            readonly property var info: view.card.findings[index] ?? { tone: "", text: "", next: "" }
             Layout.fillWidth: true
             implicitHeight: findingColumn.implicitHeight + 14
             radius: 4
@@ -162,7 +167,7 @@ ColumnLayout {
             Rectangle {
                 width: 3
                 height: parent.height
-                color: Theme.tone(finding.modelData.tone)
+                color: Theme.tone(finding.info.tone)
             }
             ColumnLayout {
                 id: findingColumn
@@ -172,36 +177,39 @@ ColumnLayout {
                 spacing: 2
                 Text {
                     Layout.fillWidth: true
-                    text: finding.modelData.text
+                    text: finding.info.text
                     textFormat: Text.PlainText
                     color: Theme.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
                 }
                 RowLayout {
-                    visible: finding.modelData.next !== ""
+                    visible: finding.info.next !== ""
                     spacing: 6
                     Text {
+                        Layout.alignment: Qt.AlignBaseline
                         text: qsTr("Next:")
                         color: Theme.text3
                         font.pixelSize: 12
                     }
                     Text {
+                        Layout.alignment: Qt.AlignBaseline
                         Layout.fillWidth: true
                         Layout.maximumWidth: implicitWidth
-                        text: finding.modelData.next
+                        text: finding.info.next
                         textFormat: Text.PlainText
                         color: Theme.text3
                         font.family: Theme.mono
                         font.pixelSize: 12
-                        elide: Text.ElideRight
+                        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     AppButton {
                         visible: !!view.actions && !!view.actions.ask
+                        Layout.alignment: Qt.AlignBaseline
                         text: qsTr("Ask")
                         small: true
                         variant: "ghost"
-                        onClicked: view.actions.ask(qsTr("Run %1 and tell me what it shows.").arg(finding.modelData.next))
+                        onClicked: view.actions.ask(qsTr("Run %1 and tell me what it shows.").arg(finding.info.next))
                     }
                 }
             }
@@ -227,7 +235,7 @@ ColumnLayout {
         exceptions: view.card.exceptions ?? []
     }
 
-    // a table, scrolling sideways when it is wider than the card
+    // a table: its columns shrink and wrap to fit the card, and it scrolls sideways when they cannot
     Rectangle {
         visible: !!view.card.table && view.card.table.rows.length > 0
         Layout.fillWidth: true
@@ -242,7 +250,7 @@ ColumnLayout {
             y: 1
             width: parent.width - 2
             height: Math.min(340, table.implicitHeight)
-            contentWidth: Math.max(width, table.implicitWidth)
+            contentWidth: Math.max(width, table.Layout.minimumWidth)
             contentHeight: table.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.horizontal: ScrollBar {}
@@ -257,8 +265,9 @@ ColumnLayout {
                 Repeater {
                     model: table.content.columns
                     delegate: Rectangle {
-                        required property var modelData
+                        required property string modelData
                         Layout.fillWidth: true
+                        Layout.minimumWidth: implicitWidth
                         implicitWidth: headText.implicitWidth + 20
                         implicitHeight: headText.implicitHeight + 12
                         color: Theme.surface2
@@ -275,18 +284,15 @@ ColumnLayout {
                     }
                 }
                 Repeater {
-                    model: {
-                        // the cells in reading order
-                        const cells = []
-                        for (const row of table.content.rows)
-                            for (const cell of row)
-                                cells.push(cell)
-                        return cells
-                    }
+                    // the cells in reading order
+                    model: table.content.rows.length * table.content.columns.length
                     delegate: Rectangle {
-                        required property var modelData
+                        required property int index
+                        readonly property var cell: (table.content.rows[Math.floor(index / table.columns)] ?? [])[index % table.columns]
+                                                    ?? { text: "", tone: "" }
                         Layout.fillWidth: true
                         Layout.fillHeight: true
+                        Layout.minimumWidth: Math.min(130, implicitWidth)
                         Layout.maximumWidth: 420
                         implicitWidth: Math.min(420, cellText.implicitWidth + 20)
                         implicitHeight: cellText.implicitHeight + 10
@@ -300,10 +306,10 @@ ColumnLayout {
                             id: cellText
                             x: 10
                             y: 5
-                            width: Math.min(400, implicitWidth)
-                            text: modelData.text
+                            width: parent.width - 20
+                            text: cell.text
                             textFormat: Text.PlainText
-                            color: view.toneColor(modelData.tone)
+                            color: view.toneColor(cell.tone)
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
                         }
@@ -345,10 +351,10 @@ ColumnLayout {
                 id: lines
                 width: parent.width
                 Repeater {
-                    model: view.card.lines
+                    model: view.card.lines.length
                     delegate: Column {
-                        required property var modelData
                         required property int index
+                        readonly property var line: view.card.lines[index] ?? { text: "", tone: "", meta: "" }
                         width: lines.width
                         topPadding: 4
                         bottomPadding: 4
@@ -356,15 +362,15 @@ ColumnLayout {
                         rightPadding: 10
                         Text {
                             width: parent.width - 20
-                            text: modelData.text
+                            text: line.text
                             textFormat: Text.PlainText
-                            color: view.toneColor(modelData.tone)
+                            color: view.toneColor(line.tone)
                             font.family: Theme.mono
                             font.pixelSize: 12
                             wrapMode: Text.WrapAnywhere
                         }
                         Text {
-                            text: modelData.meta
+                            text: line.meta
                             textFormat: Text.PlainText
                             color: Theme.text3
                             font.family: Theme.mono

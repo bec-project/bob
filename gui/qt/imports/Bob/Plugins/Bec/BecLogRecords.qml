@@ -12,62 +12,63 @@ ColumnLayout {
     spacing: 0
 
     Repeater {
-        model: view.records
+        model: view.records.length
         delegate: ColumnLayout {
             id: record
-            required property var modelData
+            required property int index
+            readonly property var info: view.records[index] ?? { time: "", level: "", tone: "", service: "", message: "" }
             Layout.fillWidth: true
             Layout.bottomMargin: 6
             spacing: 2
             RowLayout {
                 spacing: 6
                 Text {
-                    visible: record.modelData.id !== undefined
-                    text: "#" + record.modelData.id
+                    visible: record.info.id !== undefined
+                    text: "#" + record.info.id
                     textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                 }
                 Text {
-                    text: record.modelData.time
+                    text: record.info.time
                     textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                     font.family: Theme.mono
                 }
                 Chip {
-                    text: record.modelData.level
-                    tone: record.modelData.tone === "neutral" ? "" : record.modelData.tone
+                    text: record.info.level
+                    tone: record.info.tone === "neutral" ? "" : record.info.tone
                 }
                 Text {
-                    text: record.modelData.service
+                    text: record.info.service
                     textFormat: Text.PlainText
                     color: Theme.text2
                     font.pixelSize: 12
                 }
                 AppButton {
-                    visible: !!record.modelData.traceback && record.modelData.id !== undefined && !!view.actions
+                    visible: !!record.info.traceback && record.info.id !== undefined && !!view.actions
                              && !!view.actions.showCode
                     text: qsTr("Show code")
                     small: true
                     variant: "ghost"
-                    onClicked: view.actions.showCode(record.modelData.id)
+                    onClicked: view.actions.showCode(record.info.id)
                 }
             }
             Text {
                 Layout.fillWidth: true
-                text: record.modelData.message
+                text: record.info.message
                 textFormat: Text.PlainText
-                color: record.modelData.tone && record.modelData.tone !== "neutral" ? Theme.tone(record.modelData.tone) : Theme.text
+                color: record.info.tone && record.info.tone !== "neutral" ? Theme.tone(record.info.tone) : Theme.text
                 font.family: Theme.mono
                 font.pixelSize: 12
                 wrapMode: Text.WrapAnywhere
             }
             Text {
-                visible: !!record.modelData.traceback
+                visible: !!record.info.traceback
                 Layout.fillWidth: true
-                text: record.modelData.traceback
-                      ? record.modelData.traceback.exception + (record.modelData.traceback.origin ? qsTr(" at %1").arg(record.modelData.traceback.origin) : "")
+                text: record.info.traceback
+                      ? record.info.traceback.exception + (record.info.traceback.origin ? qsTr(" at %1").arg(record.info.traceback.origin) : "")
                       : ""
                 textFormat: Text.PlainText
                 color: Theme.text2

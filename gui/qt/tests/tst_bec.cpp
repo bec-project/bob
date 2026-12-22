@@ -336,6 +336,19 @@ private slots:
         QCOMPARE(cached.value("value").toString(), QString("760 / 3000"));
     }
 
+    void namesAnIncidentWhileTheLogMovesOn()
+    {
+        const auto key = [](const QString &message, int firstId) {
+            const QJsonObject incident{{"kind", "message"}, {"title", "Error in ScanServer"}, {"message", message}, {"first_id", firstId}};
+            return buildCard("bec_log_analysis", QJsonObject{{"summary", "s"}, {"data", QJsonObject{{"incidents", QJsonArray{incident}}}}})
+                .value("incidents").toArray().first().toObject().value("key").toString();
+        };
+        const QString first = key("samx1 stuck at -4.2 mm (request 1b2f-77ae)", 10);
+        QVERIFY(!first.isEmpty());
+        QCOMPARE(key("samx1 stuck at 17 mm (request 9c0d-01ff)", 250), first);
+        QVERIFY(key("samx2 stuck at 17 mm (request 9c0d-01ff)", 250) != first);
+    }
+
     void listsLogRecordsWithTheirTracebacks()
     {
         const QJsonObject range = card("bec_log_range");

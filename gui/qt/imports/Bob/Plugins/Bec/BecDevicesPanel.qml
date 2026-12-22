@@ -21,10 +21,9 @@ Item {
     property int reads: 0
     readonly property var shown: {
         const needle = filter.text.trim().toLowerCase()
-        const list = needle ? devices.filter(d => d.name.toLowerCase().indexOf(needle) !== -1
-                                             || (d.device_class || "").toLowerCase().indexOf(needle) !== -1)
-                            : devices
-        return list.slice(0, 400)
+        return needle ? devices.filter(d => d.name.toLowerCase().indexOf(needle) !== -1
+                                       || (d.device_class || "").toLowerCase().indexOf(needle) !== -1)
+                      : devices
     }
 
     function load() {
@@ -148,13 +147,15 @@ Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: panel.shown
+            // the count, so that the list keeps its place when it is read again
+            model: panel.shown.length
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             delegate: ColumnLayout {
                 id: row
-                required property var modelData
-                readonly property bool open: panel.selected === modelData.name
+                required property int index
+                readonly property var info: panel.shown[index] ?? { name: "" }
+                readonly property bool open: panel.selected !== "" && panel.selected === info.name
                 width: list.width
                 spacing: 0
                 Rectangle {
@@ -167,11 +168,11 @@ Item {
                         anchors.rightMargin: 12
                         spacing: 8
                         Dot {
-                            color: row.modelData.enabled === false ? Theme.warn : Theme.ok
+                            color: row.info.enabled === false ? Theme.warn : Theme.ok
                         }
                         Text {
                             Layout.fillWidth: true
-                            text: row.modelData.name
+                            text: row.info.name
                             textFormat: Text.PlainText
                             color: Theme.text
                             font.family: Theme.mono
@@ -179,7 +180,7 @@ Item {
                             elide: Text.ElideRight
                         }
                         Text {
-                            text: row.modelData.type ?? ""
+                            text: row.info.type ?? ""
                             textFormat: Text.PlainText
                             color: Theme.text3
                             font.pixelSize: 12
@@ -190,14 +191,14 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        onTapped: row.open ? panel.selected = "" : panel.read(row.modelData.name)
+                        onTapped: row.open ? panel.selected = "" : panel.read(row.info.name)
                     }
-                    ToolTip.visible: rowHover.hovered && !!row.modelData.device_class
-                    ToolTip.text: row.modelData.device_class ?? ""
+                    ToolTip.visible: rowHover.hovered && !!row.info.device_class
+                    ToolTip.text: row.info.device_class ?? ""
                     ToolTip.delay: 600
                 }
                 ColumnLayout {
-                    visible: row.open && panel.reading.device === row.modelData.name
+                    visible: row.open && panel.reading.device === row.info.name
                     Layout.fillWidth: true
                     Layout.margins: 12
                     spacing: 8
@@ -205,7 +206,7 @@ Item {
                         visible: !!panel.reading.busy
                         spacing: 8
                         Spinner {}
-                        Text { text: qsTr("Reading %1…").arg(row.modelData.name); textFormat: Text.PlainText; color: Theme.text3; font.pixelSize: 13 }
+                        Text { text: qsTr("Reading %1…").arg(row.info.name); textFormat: Text.PlainText; color: Theme.text3; font.pixelSize: 13 }
                     }
                     Text {
                         visible: !!panel.reading.error
@@ -231,17 +232,17 @@ Item {
                             text: qsTr("Read again")
                             small: true
                             enabled: !panel.reading.busy
-                            onClicked: panel.read(row.modelData.name)
+                            onClicked: panel.read(row.info.name)
                         }
                         AppButton {
                             text: qsTr("Ask about it")
                             small: true
-                            onClicked: panel.context.insertPrompt(qsTr("What is the state of %1? ").arg(row.modelData.name))
+                            onClicked: panel.context.insertPrompt(qsTr("What is the state of %1? ").arg(row.info.name))
                         }
                         AppButton {
                             text: qsTr("Diagnose")
                             small: true
-                            onClicked: panel.context.insertPrompt(qsTr("Diagnose the device %1.").arg(row.modelData.name))
+                            onClicked: panel.context.insertPrompt(qsTr("Diagnose the device %1.").arg(row.info.name))
                         }
                     }
                 }

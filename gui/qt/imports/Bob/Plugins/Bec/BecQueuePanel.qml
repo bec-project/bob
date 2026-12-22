@@ -3,7 +3,7 @@ import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob
 
-// The scan queue (refreshed every 5 s) and recent scans. Queue controls appear only when the
+// The scan queue and the recent scans, refreshed every 5 s. Queue controls appear only when the
 // server offers bec_queue_control (a DEV-mode server); every press asks first.
 Item {
     id: panel
@@ -19,52 +19,57 @@ Item {
     property var queue
     property var history
     property string error
-    property bool control: false
+    // the server's tools once it has named them; reads and controls go to the same server
+    property var tools
+    readonly property bool control: !!tools && !!tools.bec_queue_control
     property string notice
     property bool busy: false
 
-    function loadQueue() {
+    function load() {
         if (busy)
             return
         busy = true
+        if (!tools) {
+            bec.tools((available, failed) => {
+                if (!failed)
+                    tools = available
+            })
+        }
         bec.callResult("bec_queue", { history: 3 }, (result, failed) => {
-            busy = false
-            error = failed
-            if (!failed)
-                queue = BecCards.buildCard("bec_queue", result)
-        })
-    }
-    function loadHistory() {
-        bec.callResult("bec_scan_history", { limit: 10 }, (result, failed) => {
-            if (failed)
+            if (failed) {
+                busy = false
                 error = failed
-            else
-                history = BecCards.buildCard("bec_scan_history", result)
+                return
+            }
+            queue = BecCards.buildCard("bec_queue", result)
+            bec.callResult("bec_scan_history", { limit: 10 }, (result, failed) => {
+                busy = false
+                error = failed
+                if (!failed)
+                    history = BecCards.buildCard("bec_scan_history", result)
+            })
         })
-    }
-    function load() {
-        loadQueue()
-        loadHistory()
-        // queue controls only when this server offers them; reads and controls go to the same server
-        bec.tools(tools => control = !!tools.bec_queue_control)
     }
     function run(action) {
         bec.call("bec_queue_control", { action: action }, (result, failed) => {
             notice = failed || BecCards.queueControlNotice(action, result)
-            loadQueue()
+            load()
         })
     }
 
     BecServer {
         id: bec
         server: panel.context ? panel.context.server : null
-        onServerChanged: panel.load()
+        onServerChanged: {
+            panel.tools = undefined
+            panel.load()
+        }
     }
     Timer {
         interval: 5000
         repeat: true
         running: panel.visible
-        onTriggered: panel.loadQueue()
+        onTriggered: panel.load()
     }
 
     ColumnLayout {
@@ -92,7 +97,7 @@ Item {
                 }
             }
             Text {
-                visible: !panel.control
+                visible: !!panel.tools && !panel.control
                 text: qsTr("Read-only: this server offers no queue control.")
                 color: Theme.text3
                 font.pixelSize: 12

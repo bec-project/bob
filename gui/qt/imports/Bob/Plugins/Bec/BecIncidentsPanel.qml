@@ -44,8 +44,8 @@ Item {
             }
             tools = available
             const tool = available.bec_log_analysis ? "bec_log_analysis" : "bec_logs"
-            const args = tool === "bec_log_analysis" ? { level: level, limit: 20 } : { level: level }
-            if (tool === "bec_log_analysis" && minutes)
+            const args = { level: level, limit: tool === "bec_log_analysis" ? 20 : 50 }
+            if (minutes)
                 args.minutes = minutes
             bec.callResult(tool, args, (result, failed) => {
                 if (mine !== loads)
@@ -60,6 +60,11 @@ Item {
     function show(title, tool, args) {
         const mine = ++shows
         detail = { title: title, busy: true }
+        // into view, once it has its place
+        Qt.callLater(() => {
+            scroll.to = Math.min(detailBox.y, Math.max(0, flick.contentHeight - flick.height))
+            scroll.restart()
+        })
         bec.callResult(tool, args, (result, failed) => {
             if (!detail || mine !== shows)
                 return
@@ -67,13 +72,6 @@ Item {
                             : { title: title, busy: false, card: BecCards.buildCard(tool, result) }
         })
     }
-
-    // a newly opened detail scrolls into view
-    readonly property string detailTitle: detail ? detail.title : ""
-    onDetailTitleChanged: if (detailTitle) Qt.callLater(() => {
-        scroll.to = Math.min(detailBox.y, Math.max(0, flick.contentHeight - flick.height))
-        scroll.restart()
-    })
 
     onMinutesChanged: load()
     onLevelChanged: load()
@@ -249,7 +247,8 @@ Item {
                     active: !!panel.card
                     Layout.fillWidth: true
                     sourceComponent: BecCard {
-                        card: Object.assign({}, panel.card, { findings: [] })
+                        // the incidents already say what an analysis finds
+                        card: panel.card.incidents ? Object.assign({}, panel.card, { findings: [] }) : panel.card
                         compact: true
                         actions: panel.actions
                     }
