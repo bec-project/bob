@@ -134,7 +134,7 @@ void TestLogic::ignoresEventsItDoesNotUse()
     data.messages.insert("ses_1", {});
     QVERIFY(!applyEvent(data, serverEvent("server.heartbeat", {})).changed());
     QVERIFY(!applyEvent(data, serverEvent("message.part.delta", json(R"({"sessionID":"ses_x","messageID":"m","partID":"p","field":"text","delta":"x"})"))).changed());
-    // a part before its message waits for message.updated
+    // a part of a message that is not there
     QVERIFY(!applyEvent(data, serverEvent("message.part.updated", {{"part", json(R"({"id":"p","sessionID":"ses_1","messageID":"msg_9","type":"text"})")}})).changed());
 }
 

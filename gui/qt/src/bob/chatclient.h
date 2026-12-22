@@ -35,7 +35,7 @@ public:
     // Connects to the OpenCode server of this connection (url, password, ...), follows its events
     // and loads what it knows; `opened` or `openFailed` says how that ended.
     void open(const QJsonObject &connection);
-    // Stops talking to the server and forgets everything it said.
+    // Stops talking to the server and forgets its sessions.
     void close();
 
     // A connection is open or being opened.
