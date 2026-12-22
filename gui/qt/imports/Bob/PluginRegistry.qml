@@ -110,15 +110,17 @@ QtObject {
         return contexts[name]
     }
 
-    // The instance whose server a tool belongs to, and the tool's own name. OpenCode names MCP tools
-    // "<server>_<tool>", so the longest server name that prefixes the id wins.
-    function forTool(toolId, instances) {
-        let best
-        for (const instance of instances || enabled) {
-            if (toolId.indexOf(instance.server + "_") === 0 && (!best || instance.server.length > best.server.length))
-                best = instance
+    // The instance whose server a tool belongs to, and the tool's own name; undefined when that
+    // server has no plugin or it is switched off. OpenCode names MCP tools "<server>_<tool>", so the
+    // longest server name that prefixes the id wins.
+    function forTool(toolId) {
+        let owner = ""
+        for (const server of Plugins.servers) {
+            if (toolId.startsWith(server.name + "_") && server.name.length > owner.length)
+                owner = server.name
         }
-        return best ? { instance: best, tool: toolId.slice(best.server.length + 1) } : undefined
+        const instance = enabled.find(instance => instance.server === owner)
+        return instance ? { instance: instance, tool: toolId.slice(owner.length + 1) } : undefined
     }
 
     // How the instance serving a tool call's server wants it drawn: {label, summary, tone, body:
