@@ -16,13 +16,20 @@ Item {
 
     // almost a view up or down, so a line or two stays for the eye
     function turnPage(down) {
+        moveBy((down ? 0.9 : -0.9) * list.height)
+    }
+    function moveBy(distance) {
         const top = list.originY - list.topMargin
         const end = list.contentY + list.toEnd()
         following = false
         list.scrolledFrom = list.toEnd()
-        list.contentY = Math.max(top, Math.min(end, list.contentY + (down ? 0.9 : -0.9) * list.height))
+        list.contentY = Math.max(top, Math.min(end, list.contentY + distance))
         Qt.callLater(list.scrolled)
     }
+
+    // the arrows scroll the chat while something in it has the keyboard
+    Keys.onUpPressed: moveBy(-40)
+    Keys.onDownPressed: moveBy(40)
 
     // another chat opens at its end
     readonly property string sessionId: Chat.currentId
@@ -52,6 +59,8 @@ Item {
 
         anchors.fill: parent
         model: Chat.thread
+        keyNavigationEnabled: false
+        currentIndex: -1
         clip: true
         topMargin: 20
         cacheBuffer: 1600
