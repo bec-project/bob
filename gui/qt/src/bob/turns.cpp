@@ -62,6 +62,16 @@ QList<Turn> groupTurns(const QList<MessageEntry> &entries)
     return turns;
 }
 
+int liveTurn(const QList<MessageEntry> &entries, const QList<Turn> &turns)
+{
+    const int last = int(turns.size()) - 1;
+    for (int t = last; t >= 0; --t) {
+        if (!turns[t].steps.isEmpty())
+            return isOver(entries[turns[t].steps.last()].info) ? last : t;
+    }
+    return last;
+}
+
 TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double now)
 {
     TurnStats stats;

@@ -25,12 +25,6 @@ double num(const QJsonObject &object, const char *key)
     return object.value(QLatin1String(key)).toDouble();
 }
 
-bool hasError(const QJsonObject &info)
-{
-    const QJsonValue error = info.value(QStringLiteral("error"));
-    return !error.isUndefined() && !error.isNull();
-}
-
 // A summary that ended, and without an error: only then does OpenCode leave out what it sums up.
 bool endsCompaction(const QJsonObject &info)
 {
@@ -184,6 +178,7 @@ QList<ThreadModel::Row> ThreadModel::build(const Input &input)
         m_expanded = expanded;
     }
     const QList<Turn> turns = groupTurns(entries);
+    const int live = input.busy ? liveTurn(entries, turns) : -1;
     const QString &revertID = input.revertID;
     for (int t = 0; t < turns.size(); ++t) {
         const Turn &turn = turns[t];
@@ -197,7 +192,7 @@ QList<ThreadModel::Row> ThreadModel::build(const Input &input)
             next.messages << entries[step];
         next.nextID = t + 1 < turns.size() ? turns[t + 1].id : QString();
         next.busy = input.busy;
-        next.live = input.busy && t == turns.size() - 1;
+        next.live = t == live;
         next.undone = undone;
         const TurnRows before = known.take(turn.id);
         if (before.sameSource(next))

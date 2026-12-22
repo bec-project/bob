@@ -24,6 +24,7 @@ private slots:
     void findsTheChatASubAgentWorksFor();
     void recordsSessionErrorsInWords();
     void groupsTheStepsOfEachPrompt();
+    void findsTheTurnThatRuns();
     void formatsNumbers();
     void takesTheChatsOwnPrompts();
     void stepsThroughEarlierPrompts();
@@ -35,6 +36,7 @@ private slots:
     void describesPermissionRequests();
     void makesToolTextReadable();
     void buildsTheThreadsRows();
+    void showsWhatRunsWhileAPromptWaits();
     void keepsTheThreadsRowsRightAsTheChatChanges();
     void opensACompactionSummaryOntoAllItsParts();
     void marksWhereAChatWasCompacted();

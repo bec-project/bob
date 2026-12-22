@@ -85,6 +85,17 @@ bool isIdle(const QJsonObject &status)
     return type.isEmpty() || type == QStringLiteral("idle");
 }
 
+bool hasError(const QJsonObject &info)
+{
+    const QJsonValue error = info.value(QStringLiteral("error"));
+    return !error.isUndefined() && !error.isNull();
+}
+
+bool isOver(const QJsonObject &info)
+{
+    return hasError(info) || info.value(QStringLiteral("time")).toObject().contains(QStringLiteral("completed"));
+}
+
 QString errorText(const QJsonValue &error)
 {
     if (!error.isObject())

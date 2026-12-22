@@ -84,6 +84,11 @@ QString chatOf(const SessionData &data, QString sessionID);
 // Whether a session's status says that it does not run.
 bool isIdle(const QJsonObject &status);
 
+// Whether a step of an answer failed or was stopped.
+bool hasError(const QJsonObject &info);
+// Whether a step of an answer is over, however it ended.
+bool isOver(const QJsonObject &info);
+
 // Whether an event changes the sessions, their status, the permission requests or the questions.
 bool changesLists(const QJsonObject &event);
 // The session whose messages an event changes; empty when it changes none.

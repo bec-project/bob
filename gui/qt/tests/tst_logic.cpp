@@ -253,6 +253,27 @@ void TestLogic::groupsTheStepsOfEachPrompt()
     QCOMPARE(running.elapsedMs, 1000.0);
 }
 
+void TestLogic::findsTheTurnThatRuns()
+{
+    QList<MessageEntry> entries;
+    auto live = [&entries] { return liveTurn(entries, groupTurns(entries)); };
+    QCOMPARE(live(), -1);
+    entries << user("msg_1", 1000);
+    QCOMPARE(live(), 0);
+    // a prompt sent while a step runs waits for it
+    entries << assistant("msg_2", "msg_1", 1100) << user("msg_3", 1200);
+    QCOMPARE(live(), 0);
+    // the next step answers it
+    entries[1] = assistant("msg_2", "msg_1", 1100, 1300);
+    QCOMPARE(live(), 1);
+    entries << assistant("msg_4", "msg_3", 1310);
+    QCOMPARE(live(), 1);
+    // a stopped step may have no time of its end
+    entries[3].info.insert("error", json(R"({"name":"MessageAbortedError"})"));
+    entries << user("msg_5", 1400);
+    QCOMPARE(live(), 2);
+}
+
 void TestLogic::formatsNumbers()
 {
     QCOMPARE(formatTokens(999), QStringLiteral("999"));
@@ -565,6 +586,25 @@ void TestLogic::buildsTheThreadsRows()
     model.update(input);
     QCOMPARE(keys(model).first(), QStringLiteral("undo"));
     QVERIFY(model.rows()[1].item["undone"].toBool());
+}
+
+void TestLogic::showsWhatRunsWhileAPromptWaits()
+{
+    QList<MessageEntry> entries = {user("msg_1", 1000, "One"), assistant("msg_2", "msg_1", 1100), user("msg_3", 1200, "Two")};
+    entries[1].parts = {json(R"({"id":"prt_1","type":"tool","tool":"bash","callID":"c1","state":{"status":"running","input":{},"time":{"start":1100}}})")};
+    ThreadModel model(false);
+    ThreadModel::Input input;
+    input.entries = &entries;
+    input.busy = true;
+    model.update(input);
+    QCOMPARE(kinds(model), (QStringList{"user", "tool", "footer", "user"}));
+    QVERIFY(model.rows()[1].item["running"].toBool());
+    QVERIFY(model.rows()[2].item["live"].toBool());
+
+    entries[1].info.insert("time", json(R"({"created":1100,"completed":1300})"));
+    model.update(input);
+    QCOMPARE(kinds(model), (QStringList{"user", "tool", "footer", "user", "working", "footer"}));
+    QVERIFY(!model.rows()[2].item["live"].toBool());
 }
 
 void TestLogic::keepsTheThreadsRowsRightAsTheChatChanges()

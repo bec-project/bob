@@ -45,6 +45,10 @@ struct TurnStats
 // Groups messages into turns: each user message with the assistant messages answering it.
 QList<Turn> groupTurns(const QList<MessageEntry> &entries);
 
+// The turn a busy session works on, as an index: the one whose step runs, behind which prompts sent
+// meanwhile wait, or else the last.
+int liveTurn(const QList<MessageEntry> &entries, const QList<Turn> &turns);
+
 TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double now);
 
 QString formatTokens(double value);
