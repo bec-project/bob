@@ -462,6 +462,11 @@ void TestLogic::readsAndSavesSettings()
     QVERIFY(again.get().binary.isEmpty());
     QVERIFY(!again.get().autoJoin);
 
+    // paths as a shell reads them: bob-manager runs in the bob.toml's folder, not in this one
+    QCOMPARE(again.set({"~/bob.toml", "tools/bob-manager", true}), QString());
+    QCOMPARE(again.get().config, QDir::home().filePath("bob.toml"));
+    QCOMPARE(again.get().binary, QDir::current().filePath("tools/bob-manager"));
+
     QVERIFY(file.open(QIODevice::WriteOnly));
     file.write("{broken");
     file.close();

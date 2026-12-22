@@ -28,7 +28,8 @@ public:
     explicit BobSettingsStore(const QString &path);
 
     BobSettings get() const { return m_current; }
-    // Saves new settings (blank paths count as unset); returns an error, or an empty string.
+    // Saves new settings (blank paths count as unset, others are made absolute); returns an error,
+    // or an empty string.
     QString set(BobSettings settings);
     // The executable and bob.toml to join with: the chosen ones, else bob's defaults.
     QString resolvedBinary() const;

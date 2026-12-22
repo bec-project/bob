@@ -11,10 +11,21 @@
 
 namespace {
 
+// The file a shell would take for what the user typed.
+QString resolved(const QString &typed)
+{
+    const QString path = typed.trimmed();
+    if (path.isEmpty())
+        return {};
+    if (path.startsWith(QStringLiteral("~/")))
+        return QDir::home().filePath(path.mid(2));
+    return QFileInfo(path).absoluteFilePath();
+}
+
 BobSettings normalized(BobSettings settings)
 {
-    settings.config = settings.config.trimmed();
-    settings.binary = settings.binary.trimmed();
+    settings.config = resolved(settings.config);
+    settings.binary = resolved(settings.binary);
     return settings;
 }
 
