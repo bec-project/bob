@@ -165,7 +165,11 @@ QString text(const QJsonValue &value)
         return value.toBool() ? QStringLiteral("yes") : QStringLiteral("no");
     case QJsonValue::Double: {
         const double d = value.toDouble();
-        return d == std::floor(d) ? number(d) : number(QString::number(d, 'g', 6).toDouble());
+        if (d == std::floor(d))
+            return number(d);
+        // six digits, but never fewer than there are before the point
+        const int whole = std::abs(d) < 1 ? 0 : int(std::log10(std::abs(d))) + 1;
+        return number(QString::number(d, 'g', std::max(6, whole)).toDouble());
     }
     case QJsonValue::Array: {
         const QString joined = join(value.toArray(), QStringLiteral(", "), text);

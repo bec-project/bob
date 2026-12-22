@@ -139,6 +139,24 @@ private slots:
         QCOMPARE(row(moving, 0), QStringList({"samx_motor_is_moving", "0", "2.5 s"}));
     }
 
+    void roundsReadingsToSixDigitsButNoWholeOnes_data()
+    {
+        QTest::addColumn<double>("value");
+        QTest::addColumn<QString>("shown");
+        QTest::newRow("whole") << 1234567.0 << "1234567";
+        QTest::newRow("small") << 5.005004481443811 << "5.005";
+        QTest::newRow("below one") << 0.000123456789 << "0.000123457";
+        QTest::newRow("six before the point") << -123456.7 << "-123457";
+        QTest::newRow("more before the point") << 1234567.8 << "1234568";
+        QTest::newRow("a time in seconds") << 1765872000.12 << "1765872000";
+    }
+    void roundsReadingsToSixDigitsButNoWholeOnes()
+    {
+        QFETCH(double, value);
+        const QJsonObject readback{{"samx", QJsonObject{{"value", value}}}};
+        QTEST(row(buildCard("bec_device_read", QJsonObject{{"summary", "s"}, {"data", QJsonObject{{"readback", readback}}}}), 0).at(1), "shown");
+    }
+
     void listsDevicesWithANoteWhenThePageIsPartial()
     {
         const QJsonObject devices = card("bec_devices");
