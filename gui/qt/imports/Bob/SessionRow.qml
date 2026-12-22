@@ -143,17 +143,26 @@ Item {
             color: Theme.surface
             border.color: Theme.accent
         }
-        onVisibleChanged: if (visible) {
-            text = row.title
-            forceActiveFocus()
-            selectAll()
+        onVisibleChanged: {
+            if (visible) {
+                text = row.title
+                forceActiveFocus()
+                selectAll()
+            }
         }
         onAccepted: {
             row.editing = false
             if (text.trim() && text !== row.title)
                 Chat.renameSession(row.sessionId, text.trim())
         }
-        onActiveFocusChanged: if (!activeFocus) row.editing = false
+        // another window in front only interrupts it
+        onActiveFocusChanged: {
+            if (!activeFocus && Window.active)
+                focus = row.editing = false
+        }
+        // what the field does not use would go to the chat list
+        Keys.priority: Keys.AfterItem
         Keys.onEscapePressed: row.editing = false
+        Keys.onPressed: event => event.accepted = [Qt.Key_Return, Qt.Key_Enter, Qt.Key_Up, Qt.Key_Down].includes(event.key)
     }
 }
