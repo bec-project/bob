@@ -5,9 +5,10 @@ import Bob.Backend
 
 // One chat in the list. Double-click (or the pencil) renames it; the buttons float over the end of
 // the row, so showing them changes neither its height nor its layout.
-Item {
+FocusScope {
     id: row
 
+    required property int index
     required property string sessionId
     required property string title
     required property double updated
@@ -18,8 +19,15 @@ Item {
 
     signal deleteRequested(string id, string title)
 
+    // the list gives the keyboard to its current row whenever a chat moves past it
+    onEditingChanged: if (editing) ListView.view.currentIndex = index
+    onIndexChanged: if (editing) Qt.callLater(follow)
+
     function open() {
         Chat.selectSession(sessionId)
+    }
+    function follow() {
+        ListView.view.positionViewAtIndex(index, ListView.Contain)
     }
 
     implicitHeight: 34
@@ -45,7 +53,7 @@ Item {
         border.color: Theme.border
         FocusRing {
             anchors.margins: 0
-            visible: row.ListView.isCurrentItem && row.ListView.view.activeFocus
+            visible: row.ListView.isCurrentItem && row.ListView.view.activeFocus && !row.editing
         }
     }
 
