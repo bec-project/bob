@@ -14,6 +14,20 @@ Rectangle {
     width: splitter.size
     color: Theme.surface2
 
+    // They work while the list is hidden, too. On macOS Qt reads Ctrl as ⌘; Meta, the Control key
+    // there, works as well.
+    readonly property bool mac: Qt.platform.os === "osx"
+    Shortcut {
+        id: newChat
+        sequences: sidebar.mac ? ["Ctrl+Shift+O", "Meta+Shift+O"] : ["Ctrl+Shift+O"]
+        onActivated: Chat.selectSession("")
+    }
+    Shortcut {
+        id: settings
+        sequences: sidebar.mac ? ["Ctrl+,", "Meta+,"] : ["Ctrl+,"]
+        onActivated: sidebar.settingsRequested()
+    }
+
     Rectangle {
         anchors.right: parent.right
         width: 1
@@ -52,7 +66,7 @@ Rectangle {
                 text: qsTr("New chat")
                 iconName: "plus"
                 small: true
-                tip: qsTr("New chat (Ctrl+Shift+O)")
+                tip: qsTr("New chat (%1)").arg(newChat.nativeText)
                 onClicked: Chat.selectSession("")
             }
         }
@@ -158,7 +172,7 @@ Rectangle {
             }
             IconButton {
                 iconName: "settings"
-                tip: qsTr("Settings")
+                tip: qsTr("Settings (%1)").arg(settings.nativeText)
                 onClicked: sidebar.settingsRequested()
             }
         }

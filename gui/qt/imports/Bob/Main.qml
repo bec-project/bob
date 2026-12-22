@@ -38,19 +38,6 @@ ApplicationWindow {
         link: Theme.accentText
     }
 
-    // On macOS Qt reads Ctrl as ⌘; Meta, the Control key there, works as well.
-    readonly property bool mac: Qt.platform.os === "osx"
-    Shortcut {
-        sequences: window.mac ? ["Ctrl+Shift+O", "Meta+Shift+O"] : ["Ctrl+Shift+O"]
-        enabled: Chat.phase === "ready"
-        onActivated: Chat.selectSession("")
-    }
-    Shortcut {
-        sequences: window.mac ? ["Ctrl+,", "Meta+,"] : ["Ctrl+,"]
-        enabled: Chat.phase === "ready"
-        onActivated: settings.open()
-    }
-
     Loader {
         anchors.fill: parent
         // Every tooltip in the app is this shared one. It shows names, paths and errors as they are,
