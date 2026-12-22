@@ -1,18 +1,12 @@
 // The lease on bob, against fake bob-manager scripts and a fake broker on a Unix socket.
 
 #include "bobsession.h"
+#include "fakebroker.h"
 
 #include <QElapsedTimer>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
-#include <functional>
 #include <memory>
 #include <signal.h>
 
@@ -20,78 +14,6 @@ namespace {
 
 const QByteArray up =
     R"({"connection":{"url":"http://127.0.0.1:1","password":"p","name":"fake-1"},"config":"CONFIG","consumers":1})";
-
-// A broker that answers every client with `reply` (CONFIG replaced by `config`), or never answers
-// when `reply` is empty, and records the hellos and ended leases it saw. A stop request makes it
-// tell every lease why, close them and go away, as the real one does.
-class FakeBroker : public QObject
-{
-public:
-    FakeBroker(const QString &path, const QByteArray &reply, const QString &config)
-        : m_reply(QByteArray(reply).replace("CONFIG", config.toUtf8()))
-    {
-        QLocalServer::removeServer(path);
-        QVERIFY(m_server.listen(path));
-        connect(&m_server, &QLocalServer::newConnection, this, [this] {
-            while (QLocalSocket *client = m_server.nextPendingConnection()) {
-                m_clients << client;
-                connect(client, &QLocalSocket::readyRead, this, [this, client] {
-                    while (client->canReadLine()) {
-                        const QByteArray line = client->readLine();
-                        const QJsonObject hello = QJsonDocument::fromJson(line).object();
-                        if (hello.value("stop").toBool()) {
-                            if (ignoreStop)
-                                continue;
-                            const QString reason = hello.value("reason").toString();
-                            stops << reason;
-                            m_clients.removeAll(client);
-                            client->write(QJsonDocument(QJsonObject{{"stopped", reason}}).toJson(QJsonDocument::Compact) + '\n');
-                            closeAll(reason);
-                            m_server.close();
-                            if (afterStop)
-                                afterStop();
-                            return;
-                        }
-                        hellos << line;
-                        if (closeFirst && hellos.size() == 1) {
-                            client->write(refusal);
-                            client->disconnectFromServer();
-                            return;
-                        }
-                        if (!m_reply.isEmpty())
-                            client->write(m_reply + '\n');
-                    }
-                });
-                connect(client, &QLocalSocket::disconnected, this, [this] { ++ended; });
-            }
-        });
-    }
-
-    // Closes every lease, as a broker does when bob stops, telling each why first when there is
-    // a reason.
-    void closeAll(const QString &reason = {})
-    {
-        for (QLocalSocket *client : std::as_const(m_clients)) {
-            if (!reason.isEmpty())
-                client->write(QJsonDocument(QJsonObject{{"stopped", reason}}).toJson(QJsonDocument::Compact) + '\n');
-            client->disconnectFromServer();
-        }
-    }
-
-    QList<QByteArray> hellos;
-    QStringList stops;
-    int ended = 0;
-    bool ignoreStop = false;
-    // Closes the first client's connection, telling it `refusal` when there is one
-    bool closeFirst = false;
-    QByteArray refusal;
-    std::function<void()> afterStop;
-
-private:
-    QLocalServer m_server;
-    QByteArray m_reply;
-    QList<QLocalSocket *> m_clients;
-};
 
 }  // namespace
 
@@ -114,13 +36,6 @@ private:
         file.close();
         file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
         return path;
-    }
-
-    // A stand-in for bob-manager that prints the socket of a broker the test runs.
-    QString printingSocket(const QString &socket)
-    {
-        return fakeBob(QStringLiteral("bob-%1").arg(QFileInfo(socket).baseName()),
-                       QStringLiteral("#!/bin/sh\necho '{\"socket\":\"%1\"}'\n").arg(socket).toUtf8());
     }
 
 private slots:
