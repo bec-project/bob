@@ -33,6 +33,10 @@ public:
                 connect(client, &QLocalSocket::readyRead, this, [this, client] {
                     while (client->canReadLine()) {
                         hellos << client->readLine();
+                        if (closeFirst && hellos.size() == 1) {
+                            client->disconnectFromServer();
+                            return;
+                        }
                         if (!m_reply.isEmpty())
                             client->write(m_reply + '\n');
                     }
@@ -51,6 +55,8 @@ public:
 
     QList<QByteArray> hellos;
     int ended = 0;
+    // Closes the first client's connection without an answer
+    bool closeFirst = false;
 
 private:
     QLocalServer m_server;
@@ -252,6 +258,31 @@ private slots:
         session.join(fakeBob(QStringLiteral("silent"), "#!/bin/sh\necho nothing\n"), m_config);
         QTRY_COMPARE(session.status().state, BobStatus::Idle);
         QVERIFY(session.status().error.startsWith(QStringLiteral("bob printed no broker socket")));
+    }
+
+    void findsTheNextBrokerWhenOneStopsMeanwhile()
+    {
+        // the broker went away after bob-manager had found it
+        const QString socket = m_dir.filePath(QStringLiteral("next.sock"));
+        const QString seen = m_dir.filePath(QStringLiteral("seen"));
+        const QString binary = fakeBob(QStringLiteral("late"),
+                                       QStringLiteral("#!/bin/sh\nif [ -e '%1' ]; then echo '{\"socket\":\"%2\"}'\n"
+                                                      "else touch '%1'; echo '{\"socket\":\"%2.gone\"}'; fi\n")
+                                           .arg(seen, socket).toUtf8());
+        FakeBroker broker(socket, up, m_config);
+        BobSession session;
+        session.join(binary, m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        session.leave();
+
+        // or before it answered
+        const QString closing = m_dir.filePath(QStringLiteral("closing.sock"));
+        FakeBroker other(closing, up, m_config);
+        other.closeFirst = true;
+        session.join(printingSocket(closing), m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(other.hellos.size(), 2);
+        session.leave();
     }
 
     void givesUpOnABrokerThatNeverAnswers()

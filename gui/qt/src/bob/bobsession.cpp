@@ -124,13 +124,22 @@ void BobSession::join(const QString &binary, const QString &config)
         fail(generation, QStringLiteral("%1 is not an executable").arg(binary));
         return;
     }
+    m_binary = binary;
+    m_locateAgain = true;
+    locate(generation);
+}
 
+// Runs `bob-manager --config <bob.toml>`, which makes sure the user's broker runs and prints its
+// socket.
+void BobSession::locate(quint64 generation)
+{
+    const QString binary = m_binary;
     // bob resolves relative paths beside its bob.toml
     auto *process = new QProcess(this);
     m_process = process;
     process->setProgram(binary);
-    process->setArguments({QStringLiteral("--config"), config});
-    process->setWorkingDirectory(configFile.absolutePath());
+    process->setArguments({QStringLiteral("--config"), m_status.config});
+    process->setWorkingDirectory(QFileInfo(m_status.config).absolutePath());
     QProcessEnvironment environment = QProcessEnvironment::systemEnvironment();
     environment.insert(QStringLiteral("PATH"), BobPaths::enginePath());
     process->setProcessEnvironment(environment);
@@ -217,6 +226,17 @@ void BobSession::located(quint64 generation)
     fail(generation, QStringLiteral("bob printed no broker socket:\n%1").arg(tail(out, 20)));
 }
 
+bool BobSession::locateAgain(quint64 generation)
+{
+    if (!m_locateAgain)
+        return false;
+    m_locateAgain = false;
+    m_helloTimer.stop();
+    dropLease();
+    locate(generation);
+    return true;
+}
+
 void BobSession::connectBroker(quint64 generation, const QString &socketPath)
 {
     auto *lease = new QLocalSocket(this);
@@ -241,7 +261,8 @@ void BobSession::connectBroker(quint64 generation, const QString &socketPath)
         if (generation != m_generation || lease != m_lease)
             return;
         if (!*connected) {
-            fail(generation, QStringLiteral("cannot reach bob's broker at %1: %2").arg(socketPath, error));
+            if (!locateAgain(generation))
+                fail(generation, QStringLiteral("cannot reach bob's broker at %1: %2").arg(socketPath, error));
             return;
         }
         leaseEnded(generation, error);
@@ -303,6 +324,8 @@ void BobSession::leaseEnded(quint64 generation, const QString &error)
     if (generation != m_generation)
         return;
     if (!m_greeted) {
+        if (error.isEmpty() && locateAgain(generation))
+            return;
         fail(generation, error.isEmpty() ? QStringLiteral("bob's broker closed the connection before bob was up")
                                          : QStringLiteral("lost the connection to bob's broker: %1").arg(error));
         return;

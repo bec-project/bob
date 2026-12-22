@@ -74,7 +74,10 @@ private:
     void fail(quint64 generation, const QString &error);
     void dropProcess();
     void dropLease();
+    void locate(quint64 generation);
     void located(quint64 generation);
+    // The broker went away before it answered, as it does when bob stops: finds the next one, once.
+    bool locateAgain(quint64 generation);
     void connectBroker(quint64 generation, const QString &socket);
     void leaseData(quint64 generation);
     void leaseEnded(quint64 generation, const QString &error);
@@ -82,7 +85,9 @@ private:
 
     BobStatus m_status;
     quint64 m_generation = 0;
+    QString m_binary;
     QPointer<QProcess> m_process;
+    bool m_locateAgain = false;
     QPointer<QLocalSocket> m_lease;
     QByteArray m_buffer;
     bool m_greeted = false;
