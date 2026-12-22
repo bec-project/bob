@@ -151,6 +151,19 @@ def macos_process_tree(pid):
     return found
 
 
+def running(owned):
+    """Which processes of an earlier process_tree still run; a zombie has ended."""
+    left = []
+    for pid, started in owned.items():
+        if process_tree(pid).get(pid) == started:
+            state = subprocess.run(
+                ["ps", "-o", "stat=", "-p", str(pid)], capture_output=True, text=True, check=False
+            ).stdout.strip()
+            if state and not state.startswith("Z"):
+                left.append(pid)
+    return left
+
+
 def stop_process(process, timeout=45):
     """Stop a test-owned parent and any descendants whose recorded identity still matches."""
     if process.returncode is not None:
@@ -361,6 +374,37 @@ class LinuxSandboxTests(unittest.TestCase):
         self.assertTrue(any(request.get("method") == "tools/call" for request in self.mcp.requests))
         self.assertIn(MCP_RESULT, json.dumps(self.provider.requests))
         self.assertFalse(marker.exists(), "untrusted OpenCode plugin executed")
+
+    def assert_ends(self, owned, timeout=20):
+        deadline = time.monotonic() + timeout
+        while left := running(owned):
+            if time.monotonic() >= deadline:
+                self.fail(f"processes {left} still run: {self.output()}")
+            time.sleep(0.2)
+
+    def test_killed_manager_leaves_no_agent_running(self):
+        reply = self.start()
+        self.assertIn("connection", reply, f"sandbox startup failed: {reply}\n{self.output()}")
+        owned = process_tree(self.process.pid)
+        del owned[self.process.pid]
+        self.assertTrue(owned, "the broker started nothing")
+        self.addCleanup(lambda: [os.kill(pid, signal.SIGKILL) for pid in running(owned)])
+        self.process.kill()
+        self.process.wait(timeout=5)
+        self.assert_ends(owned)
+
+    def test_killed_runtime_ends_bob(self):
+        reply = self.start()
+        self.assertIn("connection", reply, f"sandbox startup failed: {reply}\n{self.output()}")
+        owned = process_tree(self.process.pid)
+        _, runtime, *_ = owned  # the broker, then its only child
+        os.kill(runtime, signal.SIGKILL)
+        self.lease.settimeout(30)
+        with self.lease.makefile("rb") as stream:
+            stopped = stream.readline(1 << 20)
+        self.assertIn(b"its sandbox exited", stopped, self.output())
+        self.assertEqual(self.process.wait(timeout=30), 0, self.output())
+        self.assert_ends(owned)
 
     def test_unknown_configuration_is_rejected_before_startup(self):
         self.config.write_text(

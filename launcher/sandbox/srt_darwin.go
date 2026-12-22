@@ -6,6 +6,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // On macOS, srt confines the sandbox with Seatbelt (sandbox-exec). The sandbox shares the host's
@@ -17,6 +18,10 @@ import (
 
 // maxSocketPath is the longest path macOS takes for a Unix socket.
 const maxSocketPath = 103
+
+// endWithManager does nothing: macOS has no signal for the end of a parent. The helper follows
+// bob-manager instead (endWithInput).
+func endWithManager(*syscall.SysProcAttr) {}
 
 // findBwrap finds nothing: srt needs no bubblewrap on macOS.
 func findBwrap() (string, error) { return "", nil }

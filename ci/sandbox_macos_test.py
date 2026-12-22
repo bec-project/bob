@@ -101,6 +101,10 @@ class MacOSSandboxTests(shared.LinuxSandboxTests):
             "if (!response.ok) throw new Error('proxy request failed'); "
             "console.log(await response.text());"
         )
+        # The helper ends its command with this input, which bob-manager holds open.
+        helper_input, manager_end = os.pipe()
+        self.addCleanup(os.close, manager_end)
+        self.addCleanup(os.close, helper_input)
         process = subprocess.Popen(
             [
                 node,
@@ -116,6 +120,7 @@ class MacOSSandboxTests(shared.LinuxSandboxTests):
             ],
             cwd=home / ".opencode-policy/config/opencode",
             env=environment,
+            stdin=helper_input,
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,

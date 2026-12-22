@@ -93,19 +93,17 @@ func (m *Manager) startHostMCPs(ctx context.Context, servers map[string]MCPServe
 		}
 		cmd := exec.Command(server.HostCommand[0], server.HostCommand[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		if err := cmd.Start(); err != nil {
-			return fmt.Errorf("start host MCP %s: %w", name, err)
-		}
 		process := &hostMCPProcess{name: name, cmd: cmd, done: make(chan struct{})}
-		m.hostMCPs = append(m.hostMCPs, process)
-		go func() {
-			process.err = cmd.Wait()
+		if err := startGroup(cmd, func(err error) {
+			process.err = err
 			// Reap foreground-command children immediately, not on a later Stop
 			// when the exited parent's process-group ID could have been reused.
 			process.groupErr = signalHostMCPGroup(cmd.Process.Pid, syscall.SIGKILL)
 			close(process.done)
-		}()
+		}); err != nil {
+			return fmt.Errorf("start host MCP %s: %w", name, err)
+		}
+		m.hostMCPs = append(m.hostMCPs, process)
 		ticker := time.NewTicker(100 * time.Millisecond)
 		err = func() error {
 			defer ticker.Stop()

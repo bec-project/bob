@@ -74,7 +74,8 @@ func (s *sandboxProcess) stop(ctx context.Context) error {
 		}
 	}
 	if running {
-		// bubblewrap's --die-with-parent takes everything in the sandbox down with it.
+		// On Linux, bubblewrap's --die-with-parent takes everything in the sandbox down with it;
+		// on macOS all of it is in this group.
 		syscall.Kill(-s.cmd.Process.Pid, syscall.SIGTERM)
 		select {
 		case <-s.done:

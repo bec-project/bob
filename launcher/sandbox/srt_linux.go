@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 )
 
 // On Linux, srt builds a bubblewrap sandbox with a network namespace of its own and applies its
@@ -17,6 +18,10 @@ const maxSocketPath = 107
 
 // sandboxCommandEnvironment preserves the environment srt generated for Linux.
 func sandboxCommandEnvironment(environment []string) []string { return environment }
+
+// endWithManager has the kernel end the program with bob-manager, even one that was killed. srt
+// then stops the sandbox itself.
+func endWithManager(attributes *syscall.SysProcAttr) { attributes.Pdeathsig = syscall.SIGTERM }
 
 // findBwrap finds bubblewrap, which srt builds the sandbox with.
 func findBwrap() (string, error) {

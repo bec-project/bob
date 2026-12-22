@@ -151,6 +151,12 @@ Stopping bob sends SIGTERM to the sandbox's process group and SIGKILL after 10 s
 the launch's run directory, and stops its host MCP servers; sessions stay in the home folder. In
 the connection JSON, `name` names the launch (`bob-<uid>-<hex>`) and `runtime` is `srt`.
 
+The sandbox also ends when the broker is killed or crashes: nobody could stop the agent then, and
+it would go on calling MCP tools. On Linux the kernel signals srt and the host MCP servers
+(`PR_SET_PDEATHSIG`). macOS has no such signal: the helper ends OpenCode when its standard input,
+a pipe from bob-manager, closes, and host MCP servers have to be stopped by hand. Only the
+launch's run directory stays behind.
+
 The broker is the same executable run with `--broker`, detached in its own session so closing the
 client that started it does not reach it. Its socket, lock and log (`broker.log`) live in a
 private per-user directory: `$BOB_RUNTIME_DIR`, else `$XDG_RUNTIME_DIR/bob`, else `$TMPDIR/bob`
