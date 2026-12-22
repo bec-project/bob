@@ -59,6 +59,8 @@ private:
     qint64 m_nextId = 1;
     // The mcp-session-id once initialized (it may be empty: a server without sessions)
     std::optional<QString> m_session;
+    // The MCP version agreed on in initialize
+    QString m_protocolVersion;
     bool m_initializing = false;
     QList<Pending> m_waiting;
     QList<Callback> m_initialized;

@@ -1,116 +1,11 @@
 // The plugins' MCP client, against a fake MCP server on the loopback interface.
 
+#include "fakemcpserver.h"
 #include "mcpclient.h"
 
 #include <QElapsedTimer>
-#include <QJsonArray>
-#include <QJsonDocument>
-#include <QSignalSpy>
-#include <QTcpServer>
-#include <QTcpSocket>
-#include <QTest>
-#include <QTimer>
 
 namespace {
-
-// Speaks MCP's streamable HTTP just enough: sessions (which it can forget), tools/list as an event
-// stream, and tools/call with text, structured or failed results, or a stream that never ends.
-class FakeMcpServer : public QObject
-{
-public:
-    FakeMcpServer()
-    {
-        QVERIFY(m_server.listen(QHostAddress::LocalHost));
-        connect(&m_server, &QTcpServer::newConnection, this, [this] {
-            while (QTcpSocket *client = m_server.nextPendingConnection())
-                connect(client, &QTcpSocket::readyRead, this, [this, client] { read(client); });
-        });
-    }
-
-    QString url() const { return QStringLiteral("http://127.0.0.1:%1/mcp").arg(m_server.serverPort()); }
-
-    int initializations = 0;
-    QStringList methods;
-    QString lastToken;
-    bool forget = false;
-
-private:
-    void read(QTcpSocket *client)
-    {
-        QByteArray &buffer = m_buffers[client];
-        buffer += client->readAll();
-        const qsizetype end = buffer.indexOf("\r\n\r\n");
-        if (end == -1)
-            return;
-        const QList<QByteArray> lines = buffer.left(end).split('\n');
-        QHash<QByteArray, QByteArray> headers;
-        for (const QByteArray &line : lines.mid(1)) {
-            const qsizetype colon = line.indexOf(':');
-            if (colon > 0)
-                headers.insert(line.left(colon).trimmed().toLower(), line.mid(colon + 1).trimmed());
-        }
-        const qsizetype length = headers.value("content-length").toLongLong();
-        if (buffer.size() < end + 4 + length)
-            return;
-        const QJsonObject message = QJsonDocument::fromJson(buffer.mid(end + 4, length)).object();
-        buffer.clear();
-        lastToken = QString::fromUtf8(headers.value("authorization"));
-        const QString method = message.value("method").toString();
-        methods << method;
-        const QJsonValue id = message.value("id");
-        auto reply = [client](int status, const QByteArray &type, const QByteArray &body, const QByteArray &extra = {}) {
-            client->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: " + type + "\r\nContent-Length: "
-                          + QByteArray::number(body.size()) + "\r\n" + extra + "Connection: close\r\n\r\n" + body);
-            client->disconnectFromHost();
-        };
-        auto result = [&id](const QJsonObject &value) {
-            return QJsonDocument(QJsonObject{{"jsonrpc", "2.0"}, {"id", id}, {"result", value}}).toJson(QJsonDocument::Compact);
-        };
-        if (method == "initialize") {
-            m_session = QStringLiteral("session-%1").arg(++initializations);
-            reply(200, "application/json",
-                  result({{"protocolVersion", "2025-06-18"}, {"serverInfo", QJsonObject{{"name", "fake"}, {"version", "1.4.0"}}}}),
-                  "Mcp-Session-Id: " + m_session.toUtf8() + "\r\n");
-            return;
-        }
-        if (headers.value("mcp-session-id") != m_session.toUtf8() || forget) {
-            forget = false;
-            m_session.clear();
-            reply(404, "text/plain", "unknown session");
-            return;
-        }
-        if (method == "notifications/initialized") {
-            reply(202, "text/plain", {});
-        } else if (method == "tools/list") {
-            reply(200, "text/event-stream",
-                  "event: message\r\ndata: " + result({{"tools", QJsonArray{QJsonObject{{"name", "bec_ping"}}}}}) + "\r\n\r\n");
-        } else if (method == "tools/call") {
-            const QString tool = message.value("params").toObject().value("name").toString();
-            if (tool == "trickle") {
-                // an event stream that keeps sending comments and never answers
-                client->write("HTTP/1.1 200 X\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
-                auto *ping = new QTimer(client);
-                connect(ping, &QTimer::timeout, client, [client] { client->write(": ping\n\n"); });
-                ping->start(50);
-                return;
-            }
-            QJsonObject value;
-            if (tool == "text")
-                value = {{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", "{\"summary\": \"ok\"}"}}}}};
-            else if (tool == "structured")
-                value = {{"content", QJsonArray()}, {"structuredContent", QJsonObject{{"summary", "s"}}}};
-            else
-                value = {{"isError", true}, {"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", "no such device"}}}}};
-            reply(200, "application/json", result(value));
-        } else {
-            reply(400, "text/plain", "what?");
-        }
-    }
-
-    QTcpServer m_server;
-    QHash<QTcpSocket *, QByteArray> m_buffers;
-    QString m_session;
-};
 
 struct Answer
 {
@@ -191,6 +86,34 @@ private slots:
         QCOMPARE(structured.result.toObject().value("summary").toString(), QString("s"));
         QCOMPARE(failed.error, QString("no such device"));
         QCOMPARE(server.initializations, 1);
+    }
+
+    void holdsRequestsUntilTheServerKnowsTheSessionIsUp()
+    {
+        FakeMcpServer server;
+        server.initializedDelayMs = 100;
+        McpClient client(QUrl(server.url()), {});
+        Answer first, second, info;
+        client.tools(into(first));
+        QTRY_VERIFY(server.methods.contains("notifications/initialized"));
+        client.call("text", {}, 0, into(second));
+        client.initialize(into(info));
+        QTRY_VERIFY(first.done && second.done && info.done);
+        QCOMPARE(first.error, QString());
+        QCOMPARE(second.error, QString());
+        QCOMPARE(info.error, QString());
+        QCOMPARE(server.initializations, 1);
+    }
+
+    void namesTheProtocolVersionTheServerChose()
+    {
+        FakeMcpServer server;
+        server.protocolVersion = "2025-03-26";
+        McpClient client(QUrl(server.url()), {});
+        Answer answer;
+        client.call("text", {}, 0, into(answer));
+        QTRY_VERIFY(answer.done);
+        QCOMPARE(server.lastProtocolVersion, QString("2025-03-26"));
     }
 
     void startsANewSessionWhenTheServerForgotIt()

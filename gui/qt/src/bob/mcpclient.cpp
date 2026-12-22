@@ -13,7 +13,7 @@
 
 namespace {
 
-const QString protocolVersion = QStringLiteral("2025-06-18");
+const QString askedProtocolVersion = QStringLiteral("2025-06-18");
 const int defaultTimeoutMs = 120000;
 const int maxTimeoutMs = 30 * 60 * 1000;
 
@@ -118,18 +118,23 @@ void McpClient::call(const QString &tool, const QJsonObject &arguments, int time
 
 void McpClient::initialize(Callback done)
 {
-    m_session.reset();
     m_initialized << done;
-    if (!m_initializing)
-        startSession();
+    // a session that is just being started is as new
+    if (m_initializing)
+        return;
+    m_session.reset();
+    startSession();
 }
 
 void McpClient::request(Pending pending)
 {
     m_waiting << pending;
+    // the server takes requests only after notifications/initialized
+    if (m_initializing)
+        return;
     if (m_session)
         flush();
-    else if (!m_initializing)
+    else
         startSession();
 }
 
@@ -163,7 +168,7 @@ void McpClient::startSession()
 {
     m_initializing = true;
     const QJsonObject params{
-        {QStringLiteral("protocolVersion"), protocolVersion},
+        {QStringLiteral("protocolVersion"), askedProtocolVersion},
         {QStringLiteral("capabilities"), QJsonObject()},
         {QStringLiteral("clientInfo"),
          QJsonObject{{QStringLiteral("name"), QStringLiteral("bob-gui")},
@@ -171,6 +176,7 @@ void McpClient::startSession()
     };
     auto failed = [this](const QString &error) {
         m_initializing = false;
+        m_session.reset();
         const QList<Pending> waiting = m_waiting;
         const QList<Callback> initialized = m_initialized;
         m_waiting.clear();
@@ -187,6 +193,7 @@ void McpClient::startSession()
                  return;
              }
              m_serverInfo = result.toObject().value(QStringLiteral("serverInfo")).toObject();
+             m_protocolVersion = result.toObject().value(QStringLiteral("protocolVersion")).toString(askedProtocolVersion);
              send(QStringLiteral("notifications/initialized"), {}, defaultTimeoutMs, true, true,
                   [this, failed](int, const QJsonValue &, const QString &error) {
                       if (!error.isEmpty()) {
@@ -216,9 +223,11 @@ void McpClient::send(const QString &method, const QJsonObject &params, int timeo
     QNetworkRequest request(m_url);
     request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
     request.setRawHeader("Accept", "application/json, text/event-stream");
-    request.setRawHeader("MCP-Protocol-Version", protocolVersion.toUtf8());
-    if (withSession && m_session && !m_session->isEmpty())
-        request.setRawHeader("Mcp-Session-Id", m_session->toUtf8());
+    if (withSession) {
+        request.setRawHeader("MCP-Protocol-Version", m_protocolVersion.toUtf8());
+        if (m_session && !m_session->isEmpty())
+            request.setRawHeader("Mcp-Session-Id", m_session->toUtf8());
+    }
     if (!m_token.isEmpty())
         request.setRawHeader("Authorization", "Bearer " + m_token.toUtf8());
     request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
@@ -237,19 +246,19 @@ void McpClient::send(const QString &method, const QJsonObject &params, int timeo
     deadline->start(timeoutMs);
     connect(reply, &QNetworkReply::finished, this, [this, reply, method, notify, id, done, timedOut, timeoutMs] {
         reply->deleteLater();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray body = reply->readAll();
         if (*timedOut) {
             done(0, {}, QStringLiteral("%1: no answer from %2 within %3 s")
                             .arg(method, m_url.toString(QUrl::RemovePath | QUrl::RemoveQuery))
                             .arg(timeoutMs / 1000));
             return;
         }
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
         if (status == 0) {
             done(0, {}, QStringLiteral("%1: cannot reach %2: %3")
                             .arg(method, m_url.toString(QUrl::RemovePath | QUrl::RemoveQuery), reply->errorString()));
             return;
         }
+        const QByteArray body = reply->readAll();
         const QByteArray session = reply->rawHeader("Mcp-Session-Id");
         if (!session.isEmpty() && method == QStringLiteral("initialize"))
             m_session = QString::fromUtf8(session);
