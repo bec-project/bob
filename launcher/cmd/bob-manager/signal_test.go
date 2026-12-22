@@ -88,7 +88,7 @@ while :; do /usr/bin/sleep 0.1; done
 		t.Fatal(err)
 	}
 	config := filepath.Join(directory, "bob.toml")
-	content := "[sandbox]\nopencode = \"" + openCode + "\"\nruntime = \"" + srt + "\"\nhome = \"home\"\n[provider]\nbase_url = \"http://model.example/api/\"\n"
+	content := "[sandbox]\nopencode = \"" + openCode + "\"\nruntime = \"" + srt + "\"\nhome = \"home\"\n[provider]\nbase_url = \"http://model.invalid/api/\"\n"
 	if err := os.WriteFile(config, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}

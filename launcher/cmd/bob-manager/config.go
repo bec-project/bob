@@ -6,6 +6,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"bob/sandbox"
 
@@ -83,7 +84,7 @@ func loadConfig(path string) (sandbox.Options, error) {
 	if input.BaseURL == "" {
 		return input, errors.New("config requires provider.base_url")
 	}
-	if endpoint, err := url.Parse(input.BaseURL); err == nil && endpoint.Hostname() == "provider.example" {
+	if endpoint, err := url.Parse(input.BaseURL); err == nil && isExampleHost(endpoint.Hostname()) {
 		return input, errors.New("provider.base_url is a placeholder; replace it with your actual provider or gateway API URL")
 	}
 
@@ -92,4 +93,15 @@ func loadConfig(path string) (sandbox.Options, error) {
 		input.Home = filepath.Join(filepath.Dir(path), input.Home)
 	}
 	return input, nil
+}
+
+// isExampleHost reports whether host is a name reserved for documentation (RFC 2606), such as the
+// provider in bob.example.toml.
+func isExampleHost(host string) bool {
+	for _, reserved := range []string{".example", ".example.com", ".example.net", ".example.org"} {
+		if strings.HasSuffix("."+strings.ToLower(host), reserved) {
+			return true
+		}
+	}
+	return false
 }
