@@ -228,8 +228,9 @@ FocusScope {
                 required property var modelData
                 visible: Prefs.panel === modelData.key
                 height: panels.height
+                floats: view.panelFloats
                 maximum: view.panelRoom
-                width: view.panelFloats ? view.floatingWidth : size
+                width: floats ? view.floatingWidth : size
                 key: modelData.key
                 title: modelData.title
                 iconName: modelData.icon

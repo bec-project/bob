@@ -4,9 +4,11 @@ import Bob.Backend
 
 // A side panel on the right: its head with a close button, its content, and a splitter that keeps
 // its width under `key`.
-Rectangle {
+Ground {
     id: frame
 
+    // over the chat, with a width of its own
+    property bool floats: false
     required property string key
     property string title
     property string iconName
@@ -71,6 +73,7 @@ Rectangle {
 
     Splitter {
         id: splitter
+        visible: !frame.floats
         key: "panel:" + frame.key
         initial: frame.initial
         minimum: 280
