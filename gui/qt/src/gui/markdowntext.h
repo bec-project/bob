@@ -4,16 +4,19 @@
 #include <QObject>
 #include <QPointer>
 #include <QQmlEngine>
+#include <QQmlParserStatus>
 #include <QQuickTextDocument>
 
 // Fills a TextEdit's document with model output as Markdown (GitHub's dialect), and colours its
-// links and inline code. Raw HTML in the text is shown as text, never rendered.
+// links and inline code. Raw HTML in the text is shown as text, never rendered, and an image is
+// shown as a link to it, never loaded.
 //
 //     TextEdit { id: edit; readOnly: true; textFormat: TextEdit.RichText
 //         MarkdownFormatter { document: edit.textDocument; markdown: text } }
-class MarkdownFormatter : public QObject
+class MarkdownFormatter : public QObject, public QQmlParserStatus
 {
     Q_OBJECT
+    Q_INTERFACES(QQmlParserStatus)
     QML_ELEMENT
     Q_PROPERTY(QQuickTextDocument *document READ document WRITE setDocument NOTIFY documentChanged)
     Q_PROPERTY(QString markdown READ markdown WRITE setMarkdown NOTIFY markdownChanged)
@@ -35,6 +38,9 @@ public:
     QColor quoteColor() const { return m_quoteColor; }
     void setQuoteColor(const QColor &color);
 
+    void classBegin() override { m_complete = false; }
+    void componentComplete() override;
+
 signals:
     void documentChanged();
     void markdownChanged();
@@ -43,6 +49,8 @@ signals:
 private:
     void render();
 
+    // false while QML sets the properties, which are rendered once together
+    bool m_complete = true;
     QPointer<QQuickTextDocument> m_document;
     QString m_markdown;
     QColor m_linkColor;

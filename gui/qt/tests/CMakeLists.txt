@@ -15,3 +15,6 @@ endfunction()
 bob_test(tst_bobsession bobcore)
 bob_test(tst_chatclient bobcore)
 bob_test(tst_logic bobbackend)
+bob_test(tst_markdown bobbackend)
+# it uses the module from QML
+target_link_libraries(tst_markdown PRIVATE bobbackendplugin)
