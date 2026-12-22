@@ -32,8 +32,10 @@ only, and Settings → Plugins has a switch for it ("BEC · bec_mcp").
   to OpenCode's configuration, for example `"permission": {"*bec_run_scan": "ask"}`. For
   `bec_run_scan` the card shows the call as you would type it, `scans.line_scan(dev.samx, -1, 1,
   relative=True, steps=10)`, keyword arguments in alphabetical order; *Allow once* runs exactly
-  that. The card cannot edit the call: a write from the app next to the agent's own could run a
-  scan twice, so changed scans wait for approvals that the MCP server itself enforces.
+  that. A request that is not a plain scan call, for example one with an argument the card does
+  not know, shows as it was sent instead. The card cannot edit the call: a write from the app
+  next to the agent's own could run a scan twice, so changed scans wait for approvals that the
+  MCP server itself enforces.
 
 To try scan approvals and queue controls without a beamline, run
 [`fake_bec_dev_mcp.py`](fake_bec_dev_mcp.py) and add it to bob.toml as a second server with

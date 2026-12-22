@@ -250,6 +250,58 @@ private slots:
                  QString("scans.grid_scan(dev.samx, -2, 2, 5, md={'sample': 'Fe'}, positions=None)"));
     }
 
+    // An approval shows this text for what will run, so nothing in it may read as something else.
+    void escapesTextInScanCallsLikePython()
+    {
+        const auto call = [](const QString &text) {
+            return formatScanCall({{"scan", "acquire"}, {"kwargs", QJsonObject{{"name", text}}}});
+        };
+        QCOMPARE(call(QStringLiteral("it's C:\\a")), QStringLiteral("scans.acquire(name='it\\'s C:\\\\a')"));
+        QCOMPARE(call(QStringLiteral("a\nb\r\tc")), QStringLiteral("scans.acquire(name='a\\nb\\r\\tc')"));
+        QCOMPARE(call(QStringLiteral("Prüfung μ 🙂")), QStringLiteral("scans.acquire(name='Prüfung μ 🙂')"));
+        // a no-break space, a right-to-left override, half a surrogate pair, a private character
+        QCOMPARE(call(QString(QChar(0xa0)) + QChar(0x202e)), QStringLiteral("scans.acquire(name='\\xa0\\u202e')"));
+        QCOMPARE(call(QString(QChar(0xd800))), QStringLiteral("scans.acquire(name='\\ud800')"));
+        const char32_t unassigned = 0xf0000;
+        QCOMPARE(call(QString::fromUcs4(&unassigned, 1)), QStringLiteral("scans.acquire(name='\\U000f0000')"));
+        // names that are none in Python, as keywords and in a dict
+        const QJsonObject keywords{{"exp_time", 1}, {"steps=5) #", 2}, {"md", QJsonObject{{"a'b", 3}}}};
+        QCOMPARE(formatScanCall({{"scan", "acquire"}, {"kwargs", keywords}}),
+                 QStringLiteral("scans.acquire(exp_time=1, md={'a\\'b': 3}, **{'steps=5) #': 2})"));
+        // only a whole name is a device
+        QCOMPARE(formatScanCall(json(R"({"scan": "mv", "args": ["samx\n", "samx", 1]})")),
+                 QStringLiteral("scans.mv('samx\\n', dev.samx, 1)"));
+    }
+
+    void wordsHowTheToolWaitsForTheScan()
+    {
+        QCOMPARE(formatScanCall(json(R"({"scan": "acquire", "args": null, "kwargs": null, "wait": false, "timeout": 30})")),
+                 QString("scans.acquire()  # wait=False, timeout=30"));
+    }
+
+    void leavesInputsThatAreNoPlainScanCallAsSent_data()
+    {
+        QTest::addColumn<QByteArray>("input");
+        QTest::newRow("no scan") << QByteArray(R"({"args": ["samx"]})");
+        // the server runs `scan` and does not know `scan_name`
+        QTest::newRow("two scans") << QByteArray(R"({"scan": "grid_scan", "scan_name": "acquire"})");
+        QTest::newRow("more than a name") << QByteArray("{\"scan\": \"acquire() #\"}");
+        QTest::newRow("name with a line break") << QByteArray(R"({"scan": "acquire\n"})");
+        QTest::newRow("unknown argument") << QByteArray(R"({"scan": "acquire", "force": true})");
+        QTest::newRow("arguments that are no list") << QByteArray(R"({"scan": "mv", "args": "samx, 5"})");
+        QTest::newRow("keywords that are no object") << QByteArray(R"({"scan": "acquire", "kwargs": [1]})");
+    }
+
+    void leavesInputsThatAreNoPlainScanCallAsSent()
+    {
+        QFETCH(QByteArray, input);
+        QCOMPARE(formatScanCall(json(input)), QString());
+        // the row then keeps the app's own summary, and the card shows no call
+        QVERIFY(!toolView("bec_run_scan", "running", json(input), QString()).contains("summary"));
+        const QJsonObject done = toolView("bec_run_scan", "completed", json(input), QString("{\"submitted\": true, \"scan_number\": 3}"));
+        QVERIFY(!done.value("card").toObject().contains("code"));
+    }
+
     void wordsTheSubmissionResult_data()
     {
         QTest::addColumn<QByteArray>("result");

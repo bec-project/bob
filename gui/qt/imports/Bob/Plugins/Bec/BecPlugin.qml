@@ -46,10 +46,9 @@ QtObject {
     }
 
     // How a permission request for one of the server's tools is drawn: bec_run_scan as typed in the
-    // BEC client. Allow once runs exactly this.
+    // BEC client. Allow once runs exactly this. An input that is no plain scan call shows as sent.
     function describePermission(tool, request, input) {
-        if (tool !== "bec_run_scan")
-            return undefined
-        return { title: qsTr("Run this scan?"), text: BecCards.formatScanCall(input) }
+        const call = tool === "bec_run_scan" ? BecCards.formatScanCall(input) : ""
+        return call ? { title: qsTr("Run this scan?"), text: call } : undefined
     }
 }

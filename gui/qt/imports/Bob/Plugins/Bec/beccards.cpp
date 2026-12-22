@@ -819,16 +819,41 @@ const QHash<QString, Builder> builders{
 
 // --- scan calls ----------------------------------------------------------------------------------
 
+// a string as Python writes it: what does not print, such as a line break or a character that turns
+// the reading direction, shows as its escape
+QString pyString(const QString &text)
+{
+    QString out;
+    for (qsizetype i = 0; i < text.size(); ++i) {
+        const QChar unit = text.at(i);
+        char32_t code = unit.unicode();
+        if (unit.isHighSurrogate() && i + 1 < text.size() && text.at(i + 1).isLowSurrogate())
+            code = QChar::surrogateToUcs4(unit, text.at(++i));
+        if (code == U'\\' || code == U'\'')
+            out += QLatin1Char('\\') + QChar(char16_t(code));
+        else if (code == U'\n')
+            out += QStringLiteral("\\n");
+        else if (code == U'\r')
+            out += QStringLiteral("\\r");
+        else if (code == U'\t')
+            out += QStringLiteral("\\t");
+        else if (QChar::isPrint(code) && (code == U' ' || !QChar::isSpace(code)))
+            out += QString::fromUcs4(&code, 1);
+        else if (code < 0x100)
+            out += QStringLiteral("\\x%1").arg(uint(code), 2, 16, QLatin1Char('0'));
+        else if (code < 0x10000)
+            out += QStringLiteral("\\u%1").arg(uint(code), 4, 16, QLatin1Char('0'));
+        else
+            out += QStringLiteral("\\U%1").arg(uint(code), 8, 16, QLatin1Char('0'));
+    }
+    return "'" + out + "'";
+}
+
 QString pyRepr(const QJsonValue &value, const QStringList &devices)
 {
     switch (value.type()) {
-    case QJsonValue::String: {
-        QString text = value.toString();
-        if (devices.contains(text))
-            return "dev." + text;
-        text.replace(QLatin1Char('\\'), QStringLiteral("\\\\")).replace(QLatin1Char('\''), QStringLiteral("\\'"));
-        return "'" + text + "'";
-    }
+    case QJsonValue::String:
+        return devices.contains(value.toString()) ? "dev." + value.toString() : pyString(value.toString());
     case QJsonValue::Null:
     case QJsonValue::Undefined:
         return QStringLiteral("None");
@@ -842,7 +867,7 @@ QString pyRepr(const QJsonValue &value, const QStringList &devices)
         QStringList entries;
         const QJsonObject object = value.toObject();
         for (auto it = object.begin(); it != object.end(); ++it)
-            entries << "'" + it.key() + "': " + pyRepr(it.value(), {});
+            entries << pyString(it.key()) + ": " + pyRepr(it.value(), {});
         return "{" + entries.join(", ") + "}";
     }
     }
@@ -942,7 +967,8 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
         summary = str(orElse(result.value("error"), QStringLiteral("The scan was not submitted.")));
     }
     Card card = emptyCard("bec_run_scan", "Scan", summary, tone);
-    card.insert("code", QJsonObject{{"label", "Call"}, {"text", callText}});
+    if (!callText.isEmpty())
+        card.insert("code", QJsonObject{{"label", "Call"}, {"text", callText}});
     for (const char *key : {"scan_number", "scan_id", "request_id"}) {
         const QJsonValue value = result.value(QLatin1String(key));
         if (given(value))
@@ -1001,7 +1027,8 @@ QJsonObject toolView(const QString &tool, const QString &status, const QJsonValu
         if (!truthy(raw))
             raw = output.isString() ? QJsonValue(QJsonDocument::fromJson(output.toString().toUtf8()).object()) : output;
         if (raw.toObject().isEmpty()) {
-            view.insert("summary", callText);
+            if (!callText.isEmpty())
+                view.insert("summary", callText);
             return view;
         }
         const QJsonObject scan = scanResultCard(raw.toObject(), callText);
@@ -1022,23 +1049,44 @@ QJsonObject toolView(const QString &tool, const QString &status, const QJsonValu
 
 QString formatScanCall(const QJsonObject &input)
 {
-    static const QRegularExpression deviceName(QStringLiteral("^[A-Za-z_][A-Za-z0-9_]*$"));
-    const QJsonValue name = input.contains("scan_name") ? input.value("scan_name")
-        : input.contains("scan")                        ? input.value("scan")
-                                                        : QJsonValue(QStringLiteral("?"));
-    const QJsonArray args = parseMaybeJson(input.value("args")).toArray();
-    const QJsonObject kwargs = parseMaybeJson(input.value("kwargs")).toObject();
+    static const QRegularExpression pythonName(QStringLiteral("\\A[A-Za-z_][A-Za-z0-9_]*\\z"));
+    static const QStringList known{"scan", "scan_name", "args", "kwargs", "wait", "timeout"};
+    for (const QString &key : input.keys()) {
+        if (!known.contains(key))
+            return {};
+    }
+    const QString name = input.value(input.contains("scan_name") ? "scan_name" : "scan").toString();
+    const QJsonValue args = parseMaybeJson(input.value("args"));
+    const QJsonValue kwargs = parseMaybeJson(input.value("kwargs"));
+    if ((input.contains("scan") && input.contains("scan_name")) || !pythonName.match(name).hasMatch()
+        || !(args.isArray() || args.isNull() || args.isUndefined())
+        || !(kwargs.isObject() || kwargs.isNull() || kwargs.isUndefined()))
+        return {};
     QStringList devices;
-    for (const QJsonValue &arg : args) {
-        if (arg.isString() && deviceName.match(arg.toString()).hasMatch())
+    for (const QJsonValue &arg : args.toArray()) {
+        if (arg.isString() && pythonName.match(arg.toString()).hasMatch())
             devices << arg.toString();
     }
     QStringList parts;
-    for (const QJsonValue &arg : args)
+    for (const QJsonValue &arg : args.toArray())
         parts << pyRepr(arg, devices);
-    for (auto it = kwargs.begin(); it != kwargs.end(); ++it)
-        parts << it.key() + "=" + pyRepr(it.value(), {});
-    return "scans." + str(name) + "(" + parts.join(", ") + ")";
+    QJsonObject unnamed;
+    const QJsonObject keywords = kwargs.toObject();
+    for (auto it = keywords.begin(); it != keywords.end(); ++it) {
+        if (pythonName.match(it.key()).hasMatch())
+            parts << it.key() + "=" + pyRepr(it.value(), {});
+        else
+            unnamed.insert(it.key(), it.value());
+    }
+    if (!unnamed.isEmpty())
+        parts << "**" + pyRepr(unnamed, {});
+    // how the tool waits for the scan is no argument of the scan
+    QStringList waiting;
+    for (const QString &key : {QStringLiteral("wait"), QStringLiteral("timeout")}) {
+        if (input.contains(key))
+            waiting << key + "=" + pyRepr(input.value(key), {});
+    }
+    return "scans." + name + "(" + parts.join(", ") + ")" + (waiting.isEmpty() ? QString() : "  # " + waiting.join(", "));
 }
 
 } // namespace BecCards

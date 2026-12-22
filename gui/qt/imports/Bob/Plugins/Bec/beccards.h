@@ -32,9 +32,11 @@ QString activity(const QString &tool);
 // How a call of one of the server's tools is drawn: {label, summary, tone, card}, each left out
 // where the app's own row says it better. `tool` is the name without the server's prefix.
 QJsonObject toolView(const QString &tool, const QString &status, const QJsonValue &input, const QJsonValue &output);
-// bec_run_scan's arguments ({scan | scan_name, args, kwargs}) as a scientist would type the call:
-// scans.line_scan(dev.samx, -1, 1, steps=10). String positional arguments that look like names
-// are taken to be devices, as scan arguments almost always are.
+// bec_run_scan's arguments ({scan | scan_name, args, kwargs, wait, timeout}) as a scientist would
+// type the call: scans.line_scan(dev.samx, -1, 1, steps=10), with wait and timeout in a comment.
+// String positional arguments that look like names are taken to be devices, as scan arguments
+// almost always are. Empty when the input is anything else: an approval must not leave out or
+// reword a part of what will run.
 QString formatScanCall(const QJsonObject &input);
 }
 
