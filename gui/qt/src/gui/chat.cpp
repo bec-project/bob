@@ -523,8 +523,8 @@ void Chat::evaluateJoin()
         setPhase(QStringLiteral("setup"), QStringLiteral("bob's broker sent a connection without URL or password"));
         return;
     }
-    m_offerRestart = status.runsOtherConfig();
     connectTo(connection->toVariantMap());
+    m_offerRestart = status.runsOtherConfig();
 }
 
 void Chat::leaveBob()
@@ -557,6 +557,8 @@ void Chat::resetViews()
 {
     m_usageTimer.stop();
     resetThread();
+    m_offerRestart = false;
+    dismissRestart();
     m_currentId.clear();
     m_newChat.reset();
     m_outboxes.clear();
@@ -577,7 +579,6 @@ void Chat::resetThread()
 void Chat::disconnect()
 {
     m_client->close();
-    dismissRestart();
     resetViews();
     setPhase(QStringLiteral("setup"));
     touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);

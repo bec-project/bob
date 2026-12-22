@@ -221,7 +221,7 @@ private:
     void onChanged(const QString &sessionID, int areas);
     void onSessionDeleted(const QString &sessionID);
     void setCurrent(const QString &id);
-    // Forgets the open chat, as a new connection does.
+    // Forgets the open chat and an offered restart, as a new connection does.
     void resetViews();
     // Empties the thread and the steps of its sub-agents, for another chat.
     void resetThread();
