@@ -5,8 +5,6 @@ import QtQuick.Controls.Basic
 TextField {
     id: control
 
-    property bool monospace: false
-
     implicitHeight: 34
     leftPadding: 10
     rightPadding: 10
@@ -15,7 +13,6 @@ TextField {
     selectionColor: Theme.selection
     selectedTextColor: Theme.text
     font.pixelSize: 14
-    font.family: monospace ? Theme.mono : Qt.application.font.family
 
     background: Rectangle {
         radius: Theme.radiusSmall

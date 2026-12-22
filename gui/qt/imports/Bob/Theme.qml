@@ -40,7 +40,6 @@ QtObject {
     readonly property int radius: 10
     readonly property int radiusSmall: 6
     readonly property int fontSize: 14
-    readonly property int smallSize: 12
     readonly property string mono: Desktop.monoFamily
     // The chat column's width: the thread, the requests and the composer
     readonly property int column: 860
