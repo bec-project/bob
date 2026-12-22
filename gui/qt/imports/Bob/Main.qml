@@ -53,8 +53,9 @@ ApplicationWindow {
         toolTipText: Theme.text
         light: Theme.surface2
         midlight: Theme.surface3
-        mid: Theme.border
-        dark: Theme.borderStrong
+        // the scroll bars, and one while it is dragged
+        mid: Theme.text3
+        dark: Theme.text2
         shadow: Theme.shadow
         link: Theme.accentText
     }
@@ -65,7 +66,12 @@ ApplicationWindow {
         focus: true
         // Every tooltip in the app is this shared one. It shows names, paths and errors as they are,
         // never as markup.
-        Component.onCompleted: (ToolTip.toolTip.contentItem as Text).textFormat = Text.PlainText
+        Component.onCompleted: {
+            const tip = ToolTip.toolTip
+            const text = tip.contentItem as Text
+            text.textFormat = Text.PlainText
+            tip.palette.dark = Qt.binding(() => Theme.borderStrong)
+        }
         sourceComponent: {
             switch (Chat.phase) {
             case "ready": return chat
