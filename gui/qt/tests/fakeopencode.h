@@ -4,6 +4,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QPointer>
 #include <QSet>
 #include <QTcpServer>
 #include <QTcpSocket>
@@ -49,6 +50,13 @@ public:
         m_streams.clear();
     }
 
+    void release(const QString &request)
+    {
+        held.remove(request);
+        for (const auto &answer : m_held.take(request))
+            answer();
+    }
+
     // "METHOD /path" of every request, and the body of the last one
     QStringList requests;
     QJsonObject lastBody;
@@ -60,6 +68,8 @@ public:
     // Requests whose answer breaks off after its first bytes, and those sent on to another address
     QSet<QString> broken;
     QHash<QString, QString> redirects;
+    // Requests answered only when the test releases them
+    QSet<QString> held;
     // Called when a request has come in, before its answer goes out.
     std::function<void(const QString &request)> asked;
 
@@ -95,11 +105,17 @@ private:
                                                    : QJsonDocument(body.toObject()).toJson(QJsonDocument::Compact);
             const QByteArray head = redirects.contains(request) ? "Location: " + redirects.value(request).toUtf8() + "\r\n" : QByteArray();
             const QByteArray sent = broken.contains(request) ? json.left(5) : json;
-            QTimer::singleShot(delays.value(request), client, [client, status, json, head, sent] {
-                client->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: "
-                              + QByteArray::number(json.size()) + "\r\n" + head + "Connection: close\r\n\r\n" + sent);
-                client->disconnectFromHost();
-            });
+            const auto answer = [open = QPointer<QTcpSocket>(client), status, json, head, sent] {
+                if (!open)
+                    return;
+                open->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: "
+                            + QByteArray::number(json.size()) + "\r\n" + head + "Connection: close\r\n\r\n" + sent);
+                open->disconnectFromHost();
+            };
+            if (held.contains(request))
+                m_held[request] << answer;
+            else
+                QTimer::singleShot(delays.value(request), client, answer);
         };
         if (headers.value("authorization") != "Basic " + QByteArrayLiteral("opencode:pw").toBase64()) {
             reply(401, QJsonObject{{"message", "unauthorized"}});
@@ -150,7 +166,7 @@ private:
             reply(200, QJsonObject{{"id", "ses_new"}, {"title", "New"}});
         } else if (method == "POST" && path.endsWith("/prompt_async")) {
             reply(204, QJsonObject());
-        } else if (method == "POST" && path.endsWith("/summarize")) {
+        } else if (method == "POST" && (path.endsWith("/summarize") || path.endsWith("/connect"))) {
             reply(200, QJsonObject());
         } else if (method == "PATCH" && path.startsWith("/session/")) {
             reply(200, QJsonObject{{"id", path.section(QLatin1Char('/'), 2)}, {"title", lastBody.value("title")}});
@@ -162,6 +178,7 @@ private:
     }
 
     QHash<QTcpSocket *, QByteArray> m_buffers;
+    QHash<QString, QList<std::function<void()>>> m_held;
     QList<QTcpSocket *> m_streams;
     // Last, so it goes first: its sockets die with it, and a stream's destroyed() still finds
     // m_streams.

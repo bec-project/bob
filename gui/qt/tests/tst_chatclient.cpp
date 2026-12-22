@@ -411,7 +411,7 @@ private slots:
     {
         FakeOpencode server;
         // OpenCode answers when it has tried every MCP server, and one that hangs takes its time
-        server.delays["GET /mcp"] = 1500;
+        server.held << "GET /mcp";
         ChatClient client;
         QSignalSpy mcp(&client, &ChatClient::mcpChanged);
         QVERIFY(openOn(client, server));
@@ -420,9 +420,10 @@ private slots:
 
         // it is asked again only when it has answered
         bool reconnected = false;
-        client.reconnectMcp("bec", [&reconnected](const std::optional<ApiError> &) { reconnected = true; });
+        client.reconnectMcp("bec", [&reconnected](const std::optional<ApiError> &error) { reconnected = !error; });
         QTRY_VERIFY_WITH_TIMEOUT(reconnected, 5000);
         QCOMPARE(server.requests.count("GET /mcp"), 1);
+        server.release("GET /mcp");
         QTRY_COMPARE_WITH_TIMEOUT(server.requests.count("GET /mcp"), 2, 5000);
         QTRY_COMPARE_WITH_TIMEOUT(client.mcpStatus().value("bec").toObject().value("status").toString(), QStringLiteral("connected"), 5000);
     }
@@ -503,8 +504,8 @@ private slots:
     void givesUpOnARequestTheServerNeverAnswers()
     {
         FakeOpencode server;
-        for (const char *request : {"GET /config", "POST /session/ses_1/summarize"})
-            server.delays[QString::fromLatin1(request)] = 1000;
+        const QString summarize = "POST /session/ses_1/summarize";
+        server.held << "GET /config" << summarize;
         OpencodeApi api(server.connection());
         api.setTimeout(200);
         std::optional<ApiError> failure;
@@ -525,6 +526,7 @@ private slots:
         QVERIFY(failure);
         QCOMPARE(failure->status, 0);
         QVERIFY2(failure->message.contains("did not answer"), qPrintable(failure->message));
+        server.release(summarize);
         QTRY_VERIFY_WITH_TIMEOUT(summaryDone, 5000);
         QVERIFY(!summaryFailure);
     }
