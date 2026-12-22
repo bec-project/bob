@@ -34,11 +34,14 @@ Item {
             color: disclosure.color
         }
         Text {
+            Layout.fillWidth: true
+            Layout.maximumWidth: Math.ceil(implicitWidth)
             text: disclosure.text
             textFormat: Text.PlainText
             color: disclosure.color
             font.pixelSize: 13
             font.weight: Font.Medium
+            elide: Text.ElideRight
         }
         RowLayout {
             id: extraRow

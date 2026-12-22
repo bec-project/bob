@@ -58,15 +58,29 @@ Item {
             UsageBar {
                 Layout.fillWidth: true
             }
-            ThreadView {
+            // the thread, and below it the plan and what waits for the user. A long one scrolls: the
+            // thread keeps a part of the height, and the composer its place in the window.
+            Item {
+                id: room
                 Layout.fillWidth: true
                 Layout.fillHeight: true
-            }
-            Todos {
-                Layout.fillWidth: true
-            }
-            Requests {
-                Layout.fillWidth: true
+                ThreadView {
+                    width: parent.width
+                    anchors.top: parent.top
+                    anchors.bottom: todos.top
+                }
+                Todos {
+                    id: todos
+                    width: parent.width
+                    height: Math.min(implicitHeight, (room.height - requests.height) / 2)
+                    anchors.bottom: requests.top
+                }
+                Requests {
+                    id: requests
+                    width: parent.width
+                    height: Math.min(implicitHeight, room.height * 0.7)
+                    anchors.bottom: parent.bottom
+                }
             }
             Composer {
                 Layout.fillWidth: true
