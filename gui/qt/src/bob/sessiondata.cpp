@@ -38,7 +38,28 @@ bool hasEnded(const QJsonObject &part)
     return part.value(QStringLiteral("time")).toObject().contains(QStringLiteral("end"));
 }
 
+// Records a session's status; one that stopped waits for nothing.
+int setStatus(SessionData &data, const QString &sessionID, const QJsonObject &status)
+{
+    data.status.insert(sessionID, status);
+    const bool dropped = isIdle(status) && dropRequests(data, [&](const QString &id) { return id == sessionID; });
+    return EventEffect::Status | (dropped ? EventEffect::Requests : EventEffect::None);
+}
+
 }  // namespace
+
+bool dropRequests(SessionData &data, const std::function<bool(const QString &)> &stopped)
+{
+    auto ofStopped = [&](const auto &request) { return stopped(str(request.value(), "sessionID")); };
+    const qsizetype dropped = data.permissions.removeIf(ofStopped) + data.questions.removeIf(ofStopped);
+    return dropped > 0;
+}
+
+bool isIdle(const QJsonObject &status)
+{
+    const QString type = str(status, "type");
+    return type.isEmpty() || type == QStringLiteral("idle");
+}
 
 QString errorText(const QJsonValue &error)
 {
@@ -105,12 +126,10 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
         effect.sessionID = id;
     } else if (type == QStringLiteral("session.status")) {
         effect.sessionID = str(properties, "sessionID");
-        data.status.insert(effect.sessionID, properties.value(QStringLiteral("status")).toObject());
-        effect.areas = EventEffect::Status;
+        effect.areas = setStatus(data, effect.sessionID, properties.value(QStringLiteral("status")).toObject());
     } else if (type == QStringLiteral("session.idle")) {
         effect.sessionID = str(properties, "sessionID");
-        data.status.insert(effect.sessionID, QJsonObject{{QStringLiteral("type"), QStringLiteral("idle")}});
-        effect.areas = EventEffect::Status;
+        effect.areas = setStatus(data, effect.sessionID, {{QStringLiteral("type"), QStringLiteral("idle")}});
     } else if (type == QStringLiteral("session.error")) {
         const QString sessionID = str(properties, "sessionID");
         const QJsonValue error = properties.value(QStringLiteral("error"));

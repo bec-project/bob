@@ -176,10 +176,7 @@ QString Chat::revertID() const
 
 bool Chat::isBusy(const QString &sessionID) const
 {
-    if (sessionID.isEmpty())
-        return false;
-    const QString type = str(m_client->data().status.value(sessionID), "type");
-    return !type.isEmpty() && type != QStringLiteral("idle");
+    return !isIdle(m_client->data().status.value(sessionID));
 }
 
 bool Chat::running() const
@@ -404,12 +401,11 @@ void Chat::flush()
         for (const QJsonObject &session : sortedSessions(m_client->data().sessions)) {
             const QString id = str(session, "id");
             const double updated = obj(session, "time").value(QStringLiteral("updated")).toDouble();
-            const QString type = str(m_client->data().status.value(id), "type");
             rows << SessionListModel::Row{id,
                                           str(session, "title"),
                                           updated,
                                           ChatLogic::dayGroup(updated, today),
-                                          type == QStringLiteral("busy") || type == QStringLiteral("retry"),
+                                          isBusy(id),
                                           waiting.contains(id)};
         }
         m_sessionList->update(rows);

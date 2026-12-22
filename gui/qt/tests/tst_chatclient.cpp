@@ -147,6 +147,20 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(statusOf(client, "ses_1"), QStringLiteral("idle"), 2000);
     }
 
+    // OpenCode goes on listing what a stopped answer asked.
+    void ignoresRequestsNothingWaitsFor()
+    {
+        FakeOpencode server;
+        server.answers["GET /session/status"] = QJsonObject{{"ses_1", QJsonObject{{"type", "busy"}}}};
+        server.answers["GET /permission"] = QJsonArray{QJsonObject{{"id", "per_1"}, {"sessionID", "ses_1"}},
+                                                       QJsonObject{{"id", "per_2"}, {"sessionID", "ses_2"}}};
+        server.answers["GET /question"] = QJsonArray{QJsonObject{{"id", "que_1"}, {"sessionID", "ses_2"}}};
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        QCOMPARE(client.data().permissions.keys(), QStringList{"per_1"});
+        QVERIFY(client.data().questions.isEmpty());
+    }
+
     void takesTheListsAgainAfterTheStreamDropped()
     {
         FakeOpencode server;
@@ -157,6 +171,7 @@ private slots:
         QTRY_VERIFY_WITH_TIMEOUT(client.data().permissions.contains("per_1"), 5000);
 
         // a list that cannot be loaded keeps what the app has; the others are taken
+        server.answers["GET /session/status"] = QJsonObject{{"ses_1", QJsonObject{{"type", "busy"}}}};
         server.answers["GET /session"] = QJsonArray{QJsonObject{{"id", "ses_9"}, {"title", "Made elsewhere"}}};
         server.failures["GET /permission"] = 500;
         server.failures["GET /question"] = 404;

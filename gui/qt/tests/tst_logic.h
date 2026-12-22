@@ -19,6 +19,7 @@ private slots:
     void ignoresEventsItDoesNotUse();
     void keepsMessagesInIdOrder();
     void tracksRequestsUntilAnswered();
+    void dropsWhatAStoppedAnswerAsked();
     void dropsADeletedSession();
     void recordsSessionErrorsInWords();
     void groupsTheStepsOfEachPrompt();

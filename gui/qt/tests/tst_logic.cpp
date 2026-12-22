@@ -157,6 +157,27 @@ void TestLogic::tracksRequestsUntilAnswered()
     QVERIFY(data.questions.isEmpty());
 }
 
+void TestLogic::dropsWhatAStoppedAnswerAsked()
+{
+    SessionData data;
+    for (const QString &id : {QStringLiteral("ses_1"), QStringLiteral("ses_2")}) {
+        applyEvent(data, serverEvent("session.status", {{"sessionID", id}, {"status", json(R"({"type":"busy"})")}}));
+        applyEvent(data, serverEvent("permission.asked", {{"id", "per_" + id}, {"sessionID", id}}));
+        applyEvent(data, serverEvent("question.asked", {{"id", "que_" + id}, {"sessionID", id}}));
+    }
+    // OpenCode only says that the session is idle
+    const EventEffect effect = applyEvent(data, serverEvent("session.status", json(R"({"sessionID":"ses_1","status":{"type":"idle"}})")));
+    QCOMPARE(effect.areas, int(EventEffect::Status | EventEffect::Requests));
+    QCOMPARE(data.permissions.keys(), QStringList{"per_ses_2"});
+    QCOMPARE(data.questions.keys(), QStringList{"que_ses_2"});
+    QCOMPARE(applyEvent(data, serverEvent("session.idle", json(R"({"sessionID":"ses_1"})"))).areas, int(EventEffect::Status));
+    applyEvent(data, serverEvent("session.status", json(R"({"sessionID":"ses_2","status":{"type":"retry","attempt":1}})")));
+    QCOMPARE(data.permissions.size(), 1);
+    applyEvent(data, serverEvent("session.idle", json(R"({"sessionID":"ses_2"})")));
+    QVERIFY(data.permissions.isEmpty());
+    QVERIFY(data.questions.isEmpty());
+}
+
 void TestLogic::dropsADeletedSession()
 {
     SessionData data;

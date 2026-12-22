@@ -6,6 +6,8 @@
 #include <QList>
 #include <QSet>
 
+#include <functional>
+
 // One message with its parts, as GET /session/{id}/message returns it.
 struct MessageEntry
 {
@@ -65,6 +67,13 @@ struct EventEffect
 
 // Applies one server event.
 EventEffect applyEvent(SessionData &data, const QJsonObject &event);
+
+// Drops the requests of sessions that stopped: OpenCode goes on listing what a stopped answer asked,
+// and sends no event for it, but nothing waits for the reply any more. Says whether there were any.
+bool dropRequests(SessionData &data, const std::function<bool(const QString &sessionID)> &stopped);
+
+// Whether a session's status says that it does not run.
+bool isIdle(const QJsonObject &status);
 
 // Whether an event changes the sessions, their status, the permission requests or the questions.
 bool changesLists(const QJsonObject &event);

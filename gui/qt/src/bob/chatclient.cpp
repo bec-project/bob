@@ -280,6 +280,8 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
             m_data.permissions = byId(*results->permissions);
         if (results->questions)
             m_data.questions = byId(*results->questions);
+        if (results->status)
+            dropRequests(m_data, [this](const QString &id) { return isIdle(m_data.status.value(id)); });
         for (const QJsonObject &event : *since) {
             if (changesLists(event))
                 applyEvent(m_data, event);

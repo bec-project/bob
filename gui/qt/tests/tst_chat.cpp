@@ -258,6 +258,7 @@ private slots:
         QCOMPARE(row.row(), 0);
 
         // everything loads again after a lost connection
+        m_server->answers.insert(QStringLiteral("GET /session/status"), QJsonObject{{"ses_1", QJsonObject{{"type", "busy"}}}});
         m_server->answers.insert(QStringLiteral("GET /question"), QJsonArray{question("que_2"), question("que_3")});
         m_server->dropStreams();
         QTRY_COMPARE_WITH_TIMEOUT(questions->count(), 2, 10000);
