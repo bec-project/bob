@@ -573,7 +573,10 @@ void Chat::connectTo(const QVariantMap &connection)
 void Chat::onOpened()
 {
     const QList<QJsonObject> sessions = sortedSessions(m_client->data().sessions);
-    setCurrent(sessions.isEmpty() ? QString() : str(sessions.first(), "id"));
+    if (m_reopen && (m_reopen->isEmpty() || m_client->data().sessions.contains(*m_reopen)))
+        setCurrent(*m_reopen);
+    else
+        setCurrent(sessions.isEmpty() ? QString() : str(sessions.first(), "id"));
     setPhase(QStringLiteral("ready"));
     emit modelsChanged();
     emit mcpChanged();
@@ -625,6 +628,7 @@ void Chat::setCurrent(const QString &id)
     if (id != m_currentId)
         m_thread->reset();
     m_currentId = id;
+    m_reopen = id;
     m_client->setFocus(id);
     touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
 }

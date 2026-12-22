@@ -234,6 +234,29 @@ private slots:
         QTRY_COMPARE(m_server->requests.count(promptRequest), 2);
         QCOMPARE(m_server->lastBody.value("agent").toString(), QStringLiteral("build"));
     }
+
+    void opensTheSameChatAfterAReconnect()
+    {
+        m_server->answers.insert(QStringLiteral("GET /session"), QJsonArray{session("ses_1", 1), session("ses_2", 2)});
+        m_chat->disconnect();
+        QCOMPARE(m_chat->phase(), QStringLiteral("setup"));
+        QCOMPARE(m_chat->currentId(), QString());
+        m_chat->setDraft(QStringLiteral("scan"));
+        connectChat();
+        QCOMPARE(m_chat->currentId(), QStringLiteral("ses_1"));
+        QCOMPARE(m_chat->draft(), QStringLiteral("scan"));
+
+        // a new chat stays a new chat
+        m_chat->selectSession(QString());
+        connectChat();
+        QCOMPARE(m_chat->currentId(), QString());
+
+        // the chat is gone: the newest one
+        m_chat->selectSession(QStringLiteral("ses_1"));
+        m_server->answers.insert(QStringLiteral("GET /session"), QJsonArray{session("ses_2", 2), session("ses_3", 1)});
+        connectChat();
+        QCOMPARE(m_chat->currentId(), QStringLiteral("ses_2"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestChat)

@@ -12,6 +12,7 @@
 #include <QVariantList>
 
 #include <functional>
+#include <optional>
 
 class Bob;
 class Prefs;
@@ -229,6 +230,8 @@ private:
     QString m_joinNotice;
 
     QString m_currentId;
+    // The chat to open after a reconnect, empty for a new one; not set before the first connection
+    std::optional<QString> m_reopen;
     // The first prompt of a new chat waits for its session
     bool m_creating = false;
     QString m_draft;
