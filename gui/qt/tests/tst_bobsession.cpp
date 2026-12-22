@@ -12,6 +12,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <signal.h>
+
 namespace {
 
 const QByteArray up =
@@ -192,29 +194,42 @@ private slots:
     void leavingStopsBobManager()
     {
         // bob-manager still waiting for a broker to answer
+        const QString pidFile = m_dir.filePath(QStringLiteral("sleepy.pid"));
         BobSession session;
-        session.join(fakeBob(QStringLiteral("sleepy"), "#!/bin/sh\nexec sleep 30\n"), m_config);
+        session.join(fakeBob(QStringLiteral("sleepy"), QStringLiteral("#!/bin/sh\necho $$ > '%1'\nexec sleep 30\n").arg(pidFile).toUtf8()),
+                     m_config);
         QCOMPARE(session.status().state, BobStatus::Joining);
+        auto pid = [&pidFile] {
+            QFile file(pidFile);
+            return file.open(QIODevice::ReadOnly) ? file.readAll().trimmed().toInt() : 0;
+        };
+        QTRY_VERIFY(pid() > 0);
         QElapsedTimer timer;
         timer.start();
         session.leave();
         QVERIFY(timer.elapsed() < 5000);
         QCOMPARE(session.status(), BobStatus::idle());
+        QTRY_VERIFY(kill(pid(), 0) != 0);
     }
 
     void aSecondJoinFindsTheFirst()
     {
         const QString socket = m_dir.filePath(QStringLiteral("wait.sock"));
+        const QString runs = m_dir.filePath(QStringLiteral("runs"));
         FakeBroker broker(socket, up, m_config);
         // bob-manager takes a moment, so the second join finds the first one running
         const QString binary = fakeBob(QStringLiteral("slow"),
-                                       QStringLiteral("#!/bin/sh\nsleep 0.5\necho '{\"socket\":\"%1\"}'\n").arg(socket).toUtf8());
+                                       QStringLiteral("#!/bin/sh\necho run >> '%2'\nsleep 0.5\necho '{\"socket\":\"%1\"}'\n")
+                                           .arg(socket, runs).toUtf8());
         BobSession session;
         session.join(binary, m_config);
         session.join(binary, m_config);
         QTRY_COMPARE(session.status().state, BobStatus::Joined);
         QTest::qWait(200);
         QCOMPARE(broker.hellos.size(), 1);
+        QFile log(runs);
+        QVERIFY(log.open(QIODevice::ReadOnly));
+        QCOMPARE(log.readAll(), QByteArray("run\n"));
         session.leave();
     }
 
