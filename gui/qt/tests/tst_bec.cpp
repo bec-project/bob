@@ -294,6 +294,16 @@ private slots:
         QCOMPARE(card.value("lines").toArray().first().toObject().value("text").toString(), QString("/data/S00012_master.h5"));
     }
 
+    void saysWhetherTheQueueTookAControl()
+    {
+        QCOMPARE(queueControlNotice("abort", json(R"({"action": "abort", "requested": true, "queues": {}})")),
+                 QString("Sent “abort” to the queue."));
+        QCOMPARE(queueControlNotice("abort", json(R"({"error": "scan queue is not available on this client"})")),
+                 QString("The queue did not take “abort”: scan queue is not available on this client"));
+        QCOMPARE(queueControlNotice("resume", json(R"({"ok": false, "summary": "Refused by the beamline policy."})")),
+                 QString("The queue did not take “resume”: Refused by the beamline policy."));
+    }
+
     void drawsAToolRowForEachState()
     {
         QCOMPARE(toolView("bec_queue", "running", QJsonObject(), QJsonValue()).value("label").toString(), QString("Checking the scan queue"));

@@ -9,6 +9,7 @@ QtObject {
                  findings: [], links: [], lines: [] }
     }
     function scanResultCard(result, callText) { return buildCard("bec_run_scan", { summary: callText }) }
+    function queueControlNotice(action, result) { return "Design Studio has no BEC queue" }
     function title(tool) { return undefined }
     function activity(tool) { return undefined }
     function formatScanCall(input) { return "scans." + ((input && (input.scan_name || input.scan)) || "?") + "(…)" }

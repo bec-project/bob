@@ -951,6 +951,16 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
     return card;
 }
 
+QString queueControlNotice(const QString &action, const QJsonObject &result)
+{
+    // the tool answers {error}, or like the other tools with {ok, summary}
+    const bool refused = truthy(result.value("error")) || result.value("ok") == QJsonValue(false);
+    if (!refused)
+        return QStringLiteral("Sent “%1” to the queue.").arg(action);
+    const QString why = str(orElse(result.value("error"), orElse(result.value("summary"), QStringLiteral("no reason given"))));
+    return "The queue did not take “" + action + "”: " + why;
+}
+
 QString title(const QString &tool)
 {
     return titles.value(tool);
@@ -1039,6 +1049,11 @@ QVariantMap BecCardsQml::buildCard(const QString &tool, const QVariant &answer) 
 QVariantMap BecCardsQml::scanResultCard(const QVariant &result, const QString &callText) const
 {
     return BecCards::scanResultCard(fromVariant(result).toObject(), callText).toVariantMap();
+}
+
+QString BecCardsQml::queueControlNotice(const QString &action, const QVariant &result) const
+{
+    return BecCards::queueControlNotice(action, fromVariant(result).toObject());
 }
 
 QVariant BecCardsQml::title(const QString &tool) const

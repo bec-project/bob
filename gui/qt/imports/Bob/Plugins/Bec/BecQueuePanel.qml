@@ -11,8 +11,10 @@ Item {
     property var context
     readonly property var controls: [
         { action: "resume", label: qsTr("Resume"), confirm: qsTr("Resume the scan queue?") },
-        { action: "halt", label: qsTr("Halt"), confirm: qsTr("Halt the running scan? It can be resumed.") },
-        { action: "abort", label: qsTr("Abort"), confirm: qsTr("Abort the running scan? This hits whatever runs, whoever started it.") }
+        { action: "abort", label: qsTr("Abort"),
+          confirm: qsTr("Abort the running scan, whoever started it? BEC cleans up after it. It cannot be resumed.") },
+        { action: "halt", label: qsTr("Halt"),
+          confirm: qsTr("Halt the running scan, whoever started it? It stops at once and nothing is cleaned up, so use it only when an abort does not help. It cannot be resumed.") }
     ]
     property var queue
     property var history
@@ -48,9 +50,7 @@ Item {
     }
     function run(action) {
         bec.call("bec_queue_control", { action: action }, (result, failed) => {
-            const refused = result && typeof result === "object" ? result.error : undefined
-            notice = failed ? failed : refused ? qsTr("The queue did not take “%1”: %2").arg(action).arg(String(refused))
-                                               : qsTr("Sent “%1” to the queue.").arg(action)
+            notice = failed || BecCards.queueControlNotice(action, result)
             loadQueue()
         })
     }
@@ -82,7 +82,7 @@ Item {
                     required property var modelData
                     text: modelData.label
                     small: true
-                    variant: modelData.action === "abort" ? "danger" : "default"
+                    variant: modelData.action === "resume" ? "default" : "danger"
                     onClicked: {
                         confirm.action = modelData.action
                         confirm.text = modelData.confirm
