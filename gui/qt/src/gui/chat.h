@@ -214,6 +214,8 @@ private:
     void takeOutUndone();
     bool isBusy(const QString &sessionID) const;
     ModelRef activeModelRef() const;
+    // The agent the user picked while the server offers it, or empty
+    QString pickedAgent() const;
     ThreadModel::Input threadInput(const QString &sessionID) const;
     void updateUsage();
 

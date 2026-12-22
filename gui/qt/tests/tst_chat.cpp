@@ -216,6 +216,24 @@ private slots:
         QVERIFY(m_chat->recall(true));
         QCOMPARE(m_chat->draft(), QStringLiteral("read samy"));
     }
+
+    void usesAnAgentTheServerOffers()
+    {
+        // picked while connected to a bob with other agents
+        m_prefs->setAgent(QStringLiteral("build"));
+        QCOMPARE(m_chat->activeAgent(), QStringLiteral("plan"));
+        m_chat->send(QStringLiteral("read samx"));
+        QTRY_COMPARE(m_server->requests.count(promptRequest), 1);
+        QVERIFY(!m_server->lastBody.contains("agent"));
+
+        m_server->answers.insert(QStringLiteral("GET /agent"),
+                                 QJsonArray{QJsonObject{{"name", "plan"}, {"mode", "primary"}}, QJsonObject{{"name", "build"}, {"mode", "primary"}}});
+        connectChat();
+        QCOMPARE(m_chat->activeAgent(), QStringLiteral("build"));
+        m_chat->send(QStringLiteral("read samx"));
+        QTRY_COMPARE(m_server->requests.count(promptRequest), 2);
+        QCOMPARE(m_server->lastBody.value("agent").toString(), QStringLiteral("build"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestChat)

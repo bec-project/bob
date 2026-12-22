@@ -244,9 +244,16 @@ QStringList Chat::agentOptions() const
     return names;
 }
 
+QString Chat::pickedAgent() const
+{
+    const QString picked = m_prefs->agent();
+    return agentOptions().contains(picked) ? picked : QString();
+}
+
 QString Chat::activeAgent() const
 {
-    return m_prefs->agent().isEmpty() ? m_client->defaultAgent() : m_prefs->agent();
+    const QString picked = pickedAgent();
+    return picked.isEmpty() ? m_client->defaultAgent() : picked;
 }
 
 QVariantList Chat::mcpServers() const
@@ -681,7 +688,7 @@ bool Chat::submit(const QString &text, std::function<void()> failed)
     auto prompt = [this, text, done](const QString &sessionID) {
         const ModelRef model = activeModelRef();
         const QString variant = m_prefs->thinking() ? QString() : ChatLogic::noThinkingVariant(m_client->model(model));
-        m_client->prompt(sessionID, text, model, m_prefs->agent(), variant, done);
+        m_client->prompt(sessionID, text, model, pickedAgent(), variant, done);
     };
     if (!m_currentId.isEmpty()) {
         prompt(m_currentId);
