@@ -42,8 +42,13 @@ bool hasEnded(const QJsonObject &part)
 int setStatus(SessionData &data, const QString &sessionID, const QJsonObject &status)
 {
     data.status.insert(sessionID, status);
-    const bool dropped = isIdle(status) && dropRequests(data, [&](const QString &id) { return id == sessionID; });
-    return EventEffect::Status | (dropped ? EventEffect::Requests : EventEffect::None);
+    if (isIdle(status)) {
+        const bool dropped = dropRequests(data, [&](const QString &id) { return id == sessionID; });
+        return EventEffect::Status | (dropped ? EventEffect::Requests : EventEffect::None);
+    }
+    // whoever made the chat go on, its last error is over
+    const bool cleared = data.errors.remove(sessionID);
+    return EventEffect::Status | (cleared ? EventEffect::Errors : EventEffect::None);
 }
 
 }  // namespace

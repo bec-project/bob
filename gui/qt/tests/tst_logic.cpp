@@ -224,6 +224,13 @@ void TestLogic::recordsSessionErrorsInWords()
     applyEvent(data, serverEvent("session.error", json(R"({"sessionID":"ses_1","error":{"name":"APIError","data":{"message":"rate limited"}}})")));
     QCOMPARE(data.errors["ses_1"], QStringLiteral("rate limited"));
     QCOMPARE(errorText(json(R"({"name":"MessageAbortedError"})")), QStringLiteral("Stopped."));
+
+    applyEvent(data, serverEvent("session.status", json(R"({"sessionID":"ses_1","status":{"type":"idle"}})")));
+    QCOMPARE(data.errors["ses_1"], QStringLiteral("rate limited"));
+    // it goes on, as when another window sends a prompt or the chat is compacted
+    const auto effect = applyEvent(data, serverEvent("session.status", json(R"({"sessionID":"ses_1","status":{"type":"busy"}})")));
+    QVERIFY(data.errors.isEmpty());
+    QVERIFY(effect.areas & EventEffect::Errors);
 }
 
 // ---------- turns ----------
