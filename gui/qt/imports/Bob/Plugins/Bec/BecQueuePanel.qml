@@ -9,7 +9,6 @@ Item {
     id: panel
 
     property var context
-    readonly property var server: context ? context.server : null
     readonly property var controls: [
         { action: "resume", label: qsTr("Resume"), confirm: qsTr("Resume the scan queue?") },
         { action: "halt", label: qsTr("Halt"), confirm: qsTr("Halt the running scan? It can be resumed.") },
@@ -23,10 +22,10 @@ Item {
     property bool busy: false
 
     function loadQueue() {
-        if (!server || busy)
+        if (busy)
             return
         busy = true
-        BecServer.callResult(server, "bec_queue", { history: 3 }, (result, failed) => {
+        bec.callResult("bec_queue", { history: 3 }, (result, failed) => {
             busy = false
             error = failed
             if (!failed)
@@ -34,9 +33,7 @@ Item {
         })
     }
     function loadHistory() {
-        if (!server)
-            return
-        BecServer.callResult(server, "bec_scan_history", { limit: 10 }, (result, failed) => {
+        bec.callResult("bec_scan_history", { limit: 10 }, (result, failed) => {
             if (failed)
                 error = failed
             else
@@ -47,11 +44,10 @@ Item {
         loadQueue()
         loadHistory()
         // queue controls only when this server offers them; reads and controls go to the same server
-        if (server)
-            BecServer.tools(server, tools => control = !!tools.bec_queue_control)
+        bec.tools(tools => control = !!tools.bec_queue_control)
     }
     function run(action) {
-        server.call("bec_queue_control", { action: action }, (result, failed) => {
+        bec.call("bec_queue_control", { action: action }, (result, failed) => {
             const refused = result && typeof result === "object" ? result.error : undefined
             notice = failed ? failed : refused ? qsTr("The queue did not take “%1”: %2").arg(action).arg(String(refused))
                                                : qsTr("Sent “%1” to the queue.").arg(action)
@@ -59,8 +55,11 @@ Item {
         })
     }
 
-    onServerChanged: load()
-    Component.onCompleted: load()
+    BecServer {
+        id: bec
+        server: panel.context ? panel.context.server : null
+        onServerChanged: panel.load()
+    }
     Timer {
         interval: 5000
         repeat: true

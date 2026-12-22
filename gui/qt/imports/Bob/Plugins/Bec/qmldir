@@ -11,4 +11,4 @@ BecSettings 1.0 BecSettings.qml
 BecTraceback 1.0 BecTraceback.qml
 # Design Studio only: the app has these in C++ (beccards.h, becserver.h)
 singleton BecCards 1.0 designer/BecCards.qml
-singleton BecServer 1.0 designer/BecServer.qml
+BecServer 1.0 designer/BecServer.qml

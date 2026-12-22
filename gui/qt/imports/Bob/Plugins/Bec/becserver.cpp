@@ -1,10 +1,20 @@
 #include "becserver.h"
 
 #include "beccards.h"
-#include "plugins.h"
 
 #include <QJsonArray>
-#include <QPointer>
+
+void BecServer::setServer(McpServer *server)
+{
+    if (server == m_server)
+        return;
+    if (m_server)
+        m_server->disconnect(this);
+    m_server = server;
+    if (server)
+        connect(server, &McpServer::tokenChanged, this, &BecServer::serverChanged);
+    emit serverChanged();
+}
 
 void BecServer::answer(const QJSValue &done, const QVariantList &arguments)
 {
@@ -17,15 +27,27 @@ void BecServer::answer(const QJSValue &done, const QVariantList &arguments)
     callPlugin(done, values);
 }
 
-void BecServer::callResult(QObject *server, const QString &tool, const QVariantMap &arguments, const QJSValue &done)
+void BecServer::call(const QString &tool, const QVariantMap &arguments, const QJSValue &done)
 {
-    auto *mcp = qobject_cast<McpServer *>(server);
-    if (!mcp) {
+    if (!m_server) {
         answer(done, {QVariant(), tr("no BEC server")});
         return;
     }
     QPointer<BecServer> self(this);
-    mcp->callTool(tool, QJsonObject::fromVariantMap(arguments), 0, [self, tool, done](const QJsonValue &value, const QString &error) {
+    m_server->callTool(tool, QJsonObject::fromVariantMap(arguments), 0, [self, done](const QJsonValue &value, const QString &error) {
+        if (self)
+            self->answer(done, {value.toVariant(), error});
+    });
+}
+
+void BecServer::callResult(const QString &tool, const QVariantMap &arguments, const QJSValue &done)
+{
+    if (!m_server) {
+        answer(done, {QVariant(), tr("no BEC server")});
+        return;
+    }
+    QPointer<BecServer> self(this);
+    m_server->callTool(tool, QJsonObject::fromVariantMap(arguments), 0, [self, tool, done](const QJsonValue &value, const QString &error) {
         if (!self)
             return;
         if (!error.isEmpty()) {
@@ -40,15 +62,14 @@ void BecServer::callResult(QObject *server, const QString &tool, const QVariantM
     });
 }
 
-void BecServer::tools(QObject *server, const QJSValue &done)
+void BecServer::tools(const QJSValue &done)
 {
-    auto *mcp = qobject_cast<McpServer *>(server);
-    if (!mcp) {
+    if (!m_server) {
         answer(done, {QVariantMap(), tr("no BEC server")});
         return;
     }
     QPointer<BecServer> self(this);
-    mcp->listTools([self, done](const QJsonValue &list, const QString &error) {
+    m_server->listTools([self, done](const QJsonValue &list, const QString &error) {
         if (!self)
             return;
         if (!error.isEmpty()) {

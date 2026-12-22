@@ -8,14 +8,17 @@ Item {
     id: panel
 
     property var context
-    readonly property var server: context ? context.server : null
     property var devices: []
     property string summary
     property string summaryTone
     property string error
     property bool loading: false
+    // Counts the loads: only the latest one's answers are shown
+    property int loads: 0
     property string selected
     property var reading: ({})
+    // Counts the readings, for the same reason
+    property int reads: 0
     readonly property var shown: {
         const needle = filter.text.trim().toLowerCase()
         const list = needle ? devices.filter(d => d.name.toLowerCase().indexOf(needle) !== -1
@@ -25,16 +28,19 @@ Item {
     }
 
     function load() {
-        if (!server)
-            return
+        const mine = ++loads
         loading = true
         error = ""
-        BecServer.callResult(server, "bec_ping", {}, (ping, failed) => {
+        bec.callResult("bec_ping", {}, (ping, failed) => {
+            if (mine !== loads)
+                return
             summary = failed ? failed : ping.summary
             summaryTone = failed || ping.ok === false ? "error" : "ok"
         })
         const all = []
-        const page = offset => BecServer.callResult(server, "bec_devices", { limit: 500, offset: offset }, (result, failed) => {
+        const page = offset => bec.callResult("bec_devices", { limit: 500, offset: offset }, (result, failed) => {
+            if (mine !== loads)
+                return
             if (failed) {
                 error = failed
                 loading = false
@@ -53,18 +59,22 @@ Item {
         page(0)
     }
     function read(device) {
+        const mine = ++reads
         selected = device
         reading = { device: device, busy: true }
-        BecServer.callResult(server, "bec_device_read", { device: device }, (result, failed) => {
-            if (selected !== device)
+        bec.callResult("bec_device_read", { device: device }, (result, failed) => {
+            if (mine !== reads)
                 return
             reading = failed ? { device: device, busy: false, error: failed }
                              : { device: device, busy: false, card: BecCards.buildCard("bec_device_read", result) }
         })
     }
 
-    Component.onCompleted: load()
-    onServerChanged: load()
+    BecServer {
+        id: bec
+        server: panel.context ? panel.context.server : null
+        onServerChanged: panel.load()
+    }
 
     ColumnLayout {
         anchors.fill: parent

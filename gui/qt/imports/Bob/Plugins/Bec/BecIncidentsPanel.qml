@@ -10,7 +10,6 @@ Item {
     id: panel
 
     property var context
-    readonly property var server: context ? context.server : null
     readonly property var windows: [{ label: qsTr("15 min"), minutes: 15 }, { label: qsTr("1 h"), minutes: 60 },
                                     { label: qsTr("6 h"), minutes: 360 }, { label: qsTr("All cached"), minutes: 0 }]
     property int minutes: 60
@@ -19,8 +18,12 @@ Item {
     property var card
     property string error
     property bool loading: false
+    // Counts the loads: only the latest one's answer is shown, for the window and level it asked for
+    property int loads: 0
     // {title, busy, error, card} of what Show records / Show code opened
     property var detail
+    // Counts what was opened, for the same reason
+    property int shows: 0
     readonly property var actions: ({
         ask: text => panel.context.insertPrompt(text),
         showRecords: record => panel.show(qsTr("Records around #%1").arg(record), "bec_log_range", { around: record, before: 8, after: 8 }),
@@ -29,10 +32,11 @@ Item {
     })
 
     function load() {
-        if (!server || loading)
-            return
+        const mine = ++loads
         loading = true
-        BecServer.tools(server, (available, failed) => {
+        bec.tools((available, failed) => {
+            if (mine !== loads)
+                return
             if (failed) {
                 loading = false
                 error = failed
@@ -43,7 +47,9 @@ Item {
             const args = tool === "bec_log_analysis" ? { level: level, limit: 20 } : { level: level }
             if (tool === "bec_log_analysis" && minutes)
                 args.minutes = minutes
-            BecServer.callResult(server, tool, args, (result, failed) => {
+            bec.callResult(tool, args, (result, failed) => {
+                if (mine !== loads)
+                    return
                 loading = false
                 error = failed
                 if (!failed)
@@ -52,9 +58,10 @@ Item {
         })
     }
     function show(title, tool, args) {
+        const mine = ++shows
         detail = { title: title, busy: true }
-        BecServer.callResult(server, tool, args, (result, failed) => {
-            if (!detail || detail.title !== title)
+        bec.callResult(tool, args, (result, failed) => {
+            if (!detail || mine !== shows)
                 return
             detail = failed ? { title: title, busy: false, error: failed }
                             : { title: title, busy: false, card: BecCards.buildCard(tool, result) }
@@ -70,13 +77,16 @@ Item {
 
     onMinutesChanged: load()
     onLevelChanged: load()
-    onServerChanged: load()
-    Component.onCompleted: load()
+    BecServer {
+        id: bec
+        server: panel.context ? panel.context.server : null
+        onServerChanged: panel.load()
+    }
     Timer {
         interval: 30000
         repeat: true
         running: panel.visible
-        onTriggered: panel.load()
+        onTriggered: if (!panel.loading) panel.load()
     }
 
     ColumnLayout {
