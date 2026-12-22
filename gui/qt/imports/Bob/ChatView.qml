@@ -166,11 +166,12 @@ FocusScope {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         z: 2
-        maximum: view.width - view.railWidth - (view.narrow ? 0 : view.chatMinimum)
+        floats: view.narrow
+        maximum: view.width - view.railWidth - (floats ? 0 : view.chatMinimum)
         onSettingsRequested: view.settingsRequested()
     }
     Shade {
-        visible: sidebar.visible && view.narrow
+        visible: sidebar.visible && sidebar.floats
         anchors.left: sidebar.right
         z: 2
         toRight: true
@@ -191,8 +192,9 @@ FocusScope {
             id: changes
             visible: Prefs.panel === "core/changes"
             height: parent.height
+            floats: view.panelFloats
             maximum: view.panelRoom
-            width: view.panelFloats ? view.floatingWidth : size
+            width: floats ? view.floatingWidth : size
         }
     }
     Shade {

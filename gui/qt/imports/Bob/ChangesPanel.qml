@@ -4,9 +4,11 @@ import QtQuick.Layouts
 import Bob.Backend
 
 // The files the open chat's prompts changed in the workspace, newest prompt first, each with Undo.
-Rectangle {
+Ground {
     id: panel
 
+    // over the chat, with a width of its own
+    property bool floats: false
     // the width the user gave it, up to `maximum`
     readonly property int size: splitter.size
     property alias maximum: splitter.maximum
@@ -167,6 +169,7 @@ Rectangle {
 
     Splitter {
         id: splitter
+        visible: !panel.floats
         key: "panel:core/changes"
         initial: 460
         minimum: 280

@@ -25,6 +25,7 @@ qt_add_qml_module(bob-gui
         Dot.qml
         EmptyChat.qml
         FocusRing.qml
+        Ground.qml
         Header.qml
         Icon.qml
         IconButton.qml

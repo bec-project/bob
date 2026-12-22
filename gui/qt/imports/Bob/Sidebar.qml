@@ -4,11 +4,13 @@ import QtQuick.Layouts
 import Bob.Backend
 
 // The chat list: chats of this bob grouped by day, with search, rename and delete.
-Rectangle {
+Ground {
     id: sidebar
 
     signal settingsRequested()
 
+    // over the chat, and over the button in its header that hides the list
+    property bool floats: false
     property alias maximum: splitter.maximum
 
     width: splitter.size
@@ -68,6 +70,14 @@ Rectangle {
                 small: true
                 tip: qsTr("New chat (%1)").arg(newChat.nativeText)
                 onClicked: Chat.selectSession("")
+            }
+            IconButton {
+                visible: sidebar.floats
+                box: 26
+                iconName: "x"
+                iconSize: 15
+                tip: qsTr("Hide the chat list")
+                onClicked: Prefs.sidebar = false
             }
         }
         AppTextField {
