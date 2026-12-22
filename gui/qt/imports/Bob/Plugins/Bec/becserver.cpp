@@ -55,10 +55,8 @@ void BecServer::callResult(const QString &tool, const QVariantMap &arguments, co
             return;
         }
         const QJsonObject result = BecCards::parseToolResult(value);
-        if (result.isEmpty())
-            self->answer(done, {QVariant(), tr("%1 returned an unexpected result").arg(tool)});
-        else
-            self->answer(done, {result.toVariantMap(), QString()});
+        const QString failed = result.isEmpty() ? tr("%1 returned an unexpected result").arg(tool) : BecCards::unreachable(result);
+        self->answer(done, {failed.isEmpty() ? result.toVariantMap() : QVariant(), failed});
     });
 }
 

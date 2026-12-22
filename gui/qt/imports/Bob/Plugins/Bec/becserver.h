@@ -24,7 +24,8 @@ public:
 
     // Calls a tool; `done(output, error)` gets what it returned, as it is, or the error.
     Q_INVOKABLE void call(const QString &tool, const QVariantMap &arguments, const QJSValue &done);
-    // The same for a tool that returns a tool_result() object; anything else is an error.
+    // The same for a tool that returns a tool_result() object; anything else is an error, and so is
+    // that the server cannot reach BEC.
     Q_INVOKABLE void callResult(const QString &tool, const QVariantMap &arguments, const QJSValue &done);
     // `done(names, error)` gets the server's tool names as an object used as a set ({name: true});
     // {} and why when the server cannot say. It is asked each time: a restarted server may have

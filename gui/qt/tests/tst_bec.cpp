@@ -94,6 +94,33 @@ private slots:
         const QJsonObject result = parseToolResult(output(name));
         QVERIFY(!result.isEmpty());
         QCOMPARE(buildCard(name, result).value("summary"), result.value("summary"));
+        QCOMPARE(unreachable(result), QString());
+    }
+
+    // Every tool answers this way, without any data of its own.
+    void saysOnlyThatBecIsUnreachable_data() { drawsEveryFixture_data(); }
+    void saysOnlyThatBecIsUnreachable()
+    {
+        QFETCH(QString, name);
+        const QJsonObject answer = card(name, "bec_unreachable");
+        QCOMPARE(answer.value("title").toString(), title(name));
+        QCOMPARE(answer.value("tone").toString(), QString("error"));
+        QCOMPARE(answer.value("summary").toString(), unreachable(parseToolResult(output("bec_unreachable"))));
+        QCOMPARE(answer.value("findings").toArray().size(), 1);
+        const bool namesRedis = name == "bec_ping" || name == "bec_status";
+        QCOMPARE(chips(answer, "badges"), namesRedis ? QStringList("Redis 127.0.0.1:6379: error") : QStringList());
+        QCOMPARE(chips(answer, "stats"), QStringList());
+        QCOMPARE(row(answer, 0), QStringList());
+        // an empty list of incidents would say that there are none
+        QVERIFY(!answer.contains("incidents"));
+    }
+
+    void showsADeviceReadingWithoutADevice()
+    {
+        const QJsonObject answer = buildCard("bec_device_read", json(R"({"ok": false, "summary": "Name a device, e.g. samx.",
+            "findings": [], "data": {"device_count": 216}})"));
+        QCOMPARE(answer.value("summary").toString(), QString("Name a device, e.g. samx."));
+        QCOMPARE(chips(answer, "badges"), QStringList());
     }
 
     void showsADeviceReadingAgainstItsLimits()

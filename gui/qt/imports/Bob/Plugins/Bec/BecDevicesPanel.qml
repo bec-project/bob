@@ -33,8 +33,11 @@ Item {
         bec.callResult("bec_ping", {}, (ping, failed) => {
             if (mine !== loads)
                 return
-            summary = failed ? failed : ping.summary
+            summary = failed ? qsTr("No answer from BEC") : ping.summary
             summaryTone = failed || ping.ok === false ? "error" : "ok"
+            // the server may still list the devices it knew
+            if (failed)
+                error = failed
         })
         const all = []
         const page = offset => bec.callResult("bec_devices", { limit: 500, offset: offset }, (result, failed) => {
@@ -91,11 +94,11 @@ Item {
             }
             Dot {
                 visible: !panel.loading
-                color: panel.error || panel.summaryTone === "error" ? Theme.error : panel.summaryTone === "ok" ? Theme.ok : Theme.text3
+                color: panel.summaryTone === "error" ? Theme.error : panel.summaryTone === "ok" ? Theme.ok : Theme.text3
             }
             Text {
                 Layout.fillWidth: true
-                text: panel.error ? qsTr("Cannot reach the BEC MCP server") : panel.summary || qsTr("Connecting…")
+                text: panel.summary || qsTr("Connecting…")
                 textFormat: Text.PlainText
                 color: Theme.text2
                 font.pixelSize: 12

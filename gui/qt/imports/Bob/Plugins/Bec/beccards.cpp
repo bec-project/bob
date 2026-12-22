@@ -415,8 +415,10 @@ void deviceReadCard(Card &card, const QJsonObject &data)
     addSignals(object(data.value("configuration")));
     if (!rows.isEmpty())
         card.insert("table", table({"Signal", "Value", "Age"}, rows));
-    const bool enabled = given(data.value("enabled")) ? truthy(data.value("enabled")) : true;
-    append(card, "badges", QJsonObject{{"text", enabled ? "enabled" : "disabled"}, {"tone", enabled ? "ok" : "warn"}});
+    if (given(data.value("enabled"))) {
+        const bool enabled = truthy(data.value("enabled"));
+        append(card, "badges", QJsonObject{{"text", enabled ? "enabled" : "disabled"}, {"tone", enabled ? "ok" : "warn"}});
+    }
     if (truthy(data.value("type")))
         append(card, "badges", QJsonObject{{"text", str(data.value("type"))}, {"tone", "neutral"}});
 }
@@ -523,7 +525,8 @@ void scansCard(Card &card, const QJsonObject &data)
 
 void scanHelpCard(Card &card, const QJsonObject &data)
 {
-    card.insert("title", "Scan · " + str(orElse(data.value("name"), QString())));
+    if (truthy(data.value("name")))
+        card.insert("title", "Scan · " + str(data.value("name")));
     QJsonArray rows;
     for (const QJsonValue &entry : array(data.value("arguments"))) {
         const QJsonObject arg = entry.toObject();
@@ -604,7 +607,7 @@ void diagnoseCard(Card &card, const QJsonObject &data)
         QJsonObject device{{"name", data.value("device")},
                            {"readback", QJsonObject{{str(data.value("device")), reading}}},
                            {"limits", QJsonObject{{"low", limits.at(0)}, {"high", limits.at(1)}}},
-                           {"enabled", data.contains("enabled") ? data.value("enabled") : QJsonValue(true)}};
+                           {"enabled", data.value("enabled")}};
         deviceReadCard(card, device);
         card.remove("table");
     }
@@ -743,6 +746,8 @@ void logAnalysisCard(Card &card, const QJsonObject &data)
         append(card, "stats", QJsonObject{{"label", "records cached"},
                                           {"value", str(cache.value("records"))
                                                         + (truthy(cache.value("capacity")) ? " / " + str(cache.value("capacity")) : QString())}});
+    if (!data.contains("incidents"))
+        return;
     QJsonArray incidents;
     for (const QJsonValue &raw : array(data.value("incidents")))
         incidents.append(incident(raw));
@@ -915,6 +920,15 @@ QJsonObject parseToolResult(const QJsonValue &output)
     }
     const QJsonObject result = value.toObject();
     return result.value("summary").isString() ? result : QJsonObject();
+}
+
+QString unreachable(const QJsonObject &result)
+{
+    for (const QJsonValue &finding : array(object(result.value("data")).value("findings"))) {
+        if (finding.toObject().value("code") == QLatin1String("bec_unreachable"))
+            return str(result.value("summary"));
+    }
+    return {};
 }
 
 QJsonObject buildCard(const QString &tool, const QJsonObject &answer)

@@ -1,0 +1,24 @@
+{
+ "ok": false,
+ "summary": "BEC is unreachable: Could not connect to BEC's Redis at 127.0.0.1:6379. Check that BEC is running and that --redis, BEC_REDIS_HOST/BEC_REDIS_PORT or the service config point at the right instance. The next call tries again.",
+ "findings": [
+  "Error: Could not connect to BEC's Redis at 127.0.0.1:6379. Check that BEC is running and that --redis, BEC_REDIS_HOST/BEC_REDIS_PORT or the service config point at the right instance. The next call tries again. Next: mcp_status()."
+ ],
+ "data": {
+  "redis": {
+   "address": "127.0.0.1:6379"
+  },
+  "findings": [
+   {
+    "severity": "error",
+    "code": "bec_unreachable",
+    "subject": "redis",
+    "next": {
+     "tool": "mcp_status",
+     "args": {}
+    }
+   }
+  ]
+ },
+ "truncated": false
+}

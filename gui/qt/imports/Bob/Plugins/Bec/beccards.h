@@ -20,6 +20,8 @@ namespace BecCards {
 // The tool_result() object in a tool's output (its text, or its structured value); empty if it is
 // not one.
 QJsonObject parseToolResult(const QJsonValue &output);
+// Why the server cannot reach BEC, which is then all that a tool answers; empty if it can.
+QString unreachable(const QJsonObject &result);
 // A card for one tool result.
 QJsonObject buildCard(const QString &tool, const QJsonObject &answer);
 // The card after a scan submission through bec_run_scan.
