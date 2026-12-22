@@ -48,13 +48,17 @@ public:
     void listTools(Callback done);
     // A new session; `done(serverInfo, error)`.
     void initialize(std::function<void(const QJsonObject &, const QString &)> done);
+    // For a server bob.toml no longer has at this address: answers the calls under way with an
+    // error, refuses new ones, and deletes itself.
+    void retire();
 
 signals:
     void tokenChanged();
 
 private:
     McpClient *client(QString *error);
-    void answer(QJSValue callback, const QJsonValue &result, const QString &error);
+    void dropClient(const QString &why);
+    void answer(const QJSValue &callback, const QJsonValue &result, const QString &error);
 
     QString m_name;
     QString m_url;
@@ -65,6 +69,9 @@ private:
     // where m_client calls: the server's URL in the held bob's connection
     QString m_clientUrl;
 };
+
+// Calls a function a plugin's QML gave, and logs what it throws: QJSValue only returns it.
+void callPlugin(const QJSValue &function, const QJSValueList &arguments);
 
 // The plugins' side of the app: the MCP servers bob.toml names (with the plugin that serves each),
 // a client for each, their switches and settings, and every server's version. The servers come

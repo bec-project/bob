@@ -119,6 +119,58 @@ private slots:
         server->callTool(QStringLiteral("structured"), {}, 0, keep);
         QVERIFY2(error.contains("join bob first"), qPrintable(error));
     }
+
+    void answersCallsUnderWayWhenTheTokenChanges()
+    {
+        McpServer *server = m_plugins->server(QStringLiteral("bec"));
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.4.0"));
+        // it never answers by itself
+        QString error;
+        server->callTool(QStringLiteral("trickle"), {}, 0, [&](const QJsonValue &, const QString &failed) { error = failed; });
+        QTRY_VERIFY(m_mcp->methods.contains("tools/call"));
+        m_mcp->version = QStringLiteral("1.5.0");
+        server->setToken(QStringLiteral("secret"));
+        QVERIFY2(error.contains("token"), qPrintable(error));
+
+        // the version is asked again and the next call goes out, both with the new token
+        QString summary;
+        server->callTool(QStringLiteral("structured"), {}, 0, [&](const QJsonValue &result, const QString &) {
+            summary = result.toObject().value("summary").toString();
+        });
+        QTRY_COMPARE(summary, QStringLiteral("s"));
+        QCOMPARE(m_mcp->lastToken, QStringLiteral("Bearer secret"));
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.5.0"));
+    }
+
+    void answersCallsUnderWayWhenTheServerMoves()
+    {
+        QPointer<McpServer> old = m_plugins->server(QStringLiteral("bec"));
+        QString error, again;
+        old->callTool(QStringLiteral("trickle"), {}, 0, [&](const QJsonValue &, const QString &failed) {
+            error = failed;
+            // what a view does that reloads after every call
+            old->callTool(QStringLiteral("structured"), {}, 0, [&](const QJsonValue &, const QString &failed) { again = failed; });
+        });
+        QTRY_VERIFY(m_mcp->methods.contains("tools/call"));
+
+        auto moved = std::make_unique<FakeMcpServer>();
+        std::swap(moved, m_mcp);
+        startBob(QStringLiteral("bob-2"), becServer());
+        QTRY_VERIFY(!m_chat->lostReason().isEmpty());
+        QVERIFY(error.isEmpty());
+        join();
+        QVERIFY2(error.contains("another bec"), qPrintable(error));
+        QVERIFY2(again.contains("another bec"), qPrintable(again));
+        QTRY_VERIFY(!old);
+
+        QString summary;
+        m_plugins->server(QStringLiteral("bec"))
+            ->callTool(QStringLiteral("structured"), {}, 0, [&](const QJsonValue &result, const QString &) {
+                summary = result.toObject().value("summary").toString();
+            });
+        QTRY_COMPARE(summary, QStringLiteral("s"));
+        QVERIFY(m_mcp->methods.contains("tools/call"));
+    }
 };
 
 QTEST_GUILESS_MAIN(TestPlugins)

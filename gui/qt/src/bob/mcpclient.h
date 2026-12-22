@@ -31,11 +31,16 @@ public:
     void call(const QString &tool, const QJsonObject &arguments, int timeoutMs, Callback done);
     // Starts a new session and returns the server's serverInfo ({name, version, ...}).
     void initialize(Callback done);
+    // Answers every request still open with `why`, for an owner that drops this client.
+    void close(const QString &why);
 
     QJsonObject serverInfo() const { return m_serverInfo; }
 
     // The server's URL when it is plain HTTP on this machine's loopback interface, or nothing.
     static std::optional<QUrl> loopbackTarget(const QString &url, QString *error = nullptr);
+
+signals:
+    void closed();
 
 private:
     struct Pending
@@ -62,6 +67,7 @@ private:
     // The MCP version agreed on in initialize
     QString m_protocolVersion;
     bool m_initializing = false;
+    QString m_closedWhy;
     QList<Pending> m_waiting;
     QList<Callback> m_initialized;
     QJsonObject m_serverInfo;

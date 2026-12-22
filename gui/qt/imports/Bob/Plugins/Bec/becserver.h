@@ -24,5 +24,5 @@ public:
     Q_INVOKABLE void tools(QObject *server, const QJSValue &done);
 
 private:
-    void answer(QJSValue done, const QVariantList &arguments);
+    void answer(const QJSValue &done, const QVariantList &arguments);
 };

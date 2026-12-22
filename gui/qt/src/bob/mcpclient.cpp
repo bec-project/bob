@@ -126,6 +126,12 @@ void McpClient::initialize(Callback done)
     startSession();
 }
 
+void McpClient::close(const QString &why)
+{
+    m_closedWhy = why;
+    emit closed();
+}
+
 void McpClient::request(Pending pending)
 {
     m_waiting << pending;
@@ -244,8 +250,13 @@ void McpClient::send(const QString &method, const QJsonObject &params, int timeo
         reply->abort();
     });
     deadline->start(timeoutMs);
+    connect(this, &McpClient::closed, reply, &QNetworkReply::abort);
     connect(reply, &QNetworkReply::finished, this, [this, reply, method, notify, id, done, timedOut, timeoutMs] {
         reply->deleteLater();
+        if (!m_closedWhy.isEmpty()) {
+            done(0, {}, m_closedWhy);
+            return;
+        }
         if (*timedOut) {
             done(0, {}, QStringLiteral("%1: no answer from %2 within %3 s")
                             .arg(method, m_url.toString(QUrl::RemovePath | QUrl::RemoveQuery))

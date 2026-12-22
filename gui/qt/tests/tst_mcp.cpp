@@ -116,6 +116,26 @@ private slots:
         QCOMPARE(server.lastProtocolVersion, QString("2025-03-26"));
     }
 
+    void answersEveryRequestWhenClosed()
+    {
+        FakeMcpServer server;
+        McpClient client(QUrl(server.url()), {});
+        Answer underWay;
+        client.call("trickle", {}, 0, into(underWay));
+        QTRY_VERIFY(server.methods.contains("tools/call"));
+        client.close("the token changed");
+        QVERIFY(underWay.done);
+        QCOMPARE(underWay.error, QString("the token changed"));
+
+        McpClient starting(QUrl(server.url()), {});
+        Answer waiting, info;
+        starting.tools(into(waiting));
+        starting.initialize(into(info));
+        starting.close("the server moved");
+        QCOMPARE(waiting.error, QString("the server moved"));
+        QCOMPARE(info.error, QString("the server moved"));
+    }
+
     void startsANewSessionWhenTheServerForgotIt()
     {
         FakeMcpServer server;

@@ -6,7 +6,7 @@
 #include <QJsonArray>
 #include <QPointer>
 
-void BecServer::answer(QJSValue done, const QVariantList &arguments)
+void BecServer::answer(const QJSValue &done, const QVariantList &arguments)
 {
     QJSEngine *engine = qjsEngine(this);
     if (!done.isCallable() || !engine)
@@ -14,7 +14,7 @@ void BecServer::answer(QJSValue done, const QVariantList &arguments)
     QJSValueList values;
     for (const QVariant &argument : arguments)
         values << engine->toScriptValue(argument);
-    done.call(values);
+    callPlugin(done, values);
 }
 
 void BecServer::callResult(QObject *server, const QString &tool, const QVariantMap &arguments, const QJSValue &done)

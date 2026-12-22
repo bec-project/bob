@@ -9,6 +9,16 @@ namespace {
 Plugins *instance = nullptr;
 }
 
+void callPlugin(const QJSValue &function, const QJSValueList &arguments)
+{
+    const QJSValue result = function.call(arguments);
+    if (result.isError()) {
+        qWarning().noquote() << QStringLiteral("%1:%2: %3")
+                                    .arg(result.property(QStringLiteral("fileName")).toString(),
+                                         result.property(QStringLiteral("lineNumber")).toString(), result.toString());
+    }
+}
+
 McpServer::McpServer(const QString &name, const QString &url, QJSEngine *engine, Plugins *plugins)
     : QObject(plugins)
     , m_name(name)
@@ -23,23 +33,41 @@ void McpServer::setToken(const QString &token)
     if (token == m_token)
         return;
     m_token = token;
-    // a new token is a new session
-    if (m_client)
-        m_client->deleteLater();
-    m_client = nullptr;
+    dropClient(tr("the token for %1 changed").arg(m_name));
     emit tokenChanged();
+}
+
+void McpServer::retire()
+{
+    m_plugins = nullptr;
+    dropClient(tr("bob.toml has another %1 now").arg(m_name));
+    deleteLater();
+}
+
+// The next call starts a session of its own.
+void McpServer::dropClient(const QString &why)
+{
+    if (!m_client)
+        return;
+    McpClient *client = m_client;
+    // a caller may call again as it is answered
+    m_client = nullptr;
+    client->close(why);
+    client->deleteLater();
 }
 
 McpClient *McpServer::client(QString *error)
 {
+    if (!m_plugins) {
+        *error = tr("bob.toml has another %1 now").arg(m_name);
+        return nullptr;
+    }
     // only the servers of the bob this app holds, whatever connection the chat uses
     const QString url = m_plugins->heldUrl(m_name, error);
     if (url.isEmpty())
         return nullptr;
-    if (m_client && m_clientUrl != url) {
-        m_client->deleteLater();
-        m_client = nullptr;
-    }
+    if (m_clientUrl != url)
+        dropClient(tr("bob.toml has another %1 now").arg(m_name));
     if (!m_client) {
         const auto target = McpClient::loopbackTarget(url, error);
         if (!target)
@@ -50,12 +78,11 @@ McpClient *McpServer::client(QString *error)
     return m_client;
 }
 
-void McpServer::answer(QJSValue callback, const QJsonValue &result, const QString &error)
+void McpServer::answer(const QJSValue &callback, const QJsonValue &result, const QString &error)
 {
     QJSEngine *engine = m_engine ? m_engine : qjsEngine(this);
-    if (!callback.isCallable() || !engine)
-        return;
-    callback.call({engine->toScriptValue(result.toVariant()), QJSValue(error)});
+    if (callback.isCallable() && engine)
+        callPlugin(callback, {engine->toScriptValue(result.toVariant()), QJSValue(error)});
 }
 
 void McpServer::call(const QString &tool, const QVariantMap &arguments, const QJSValue &callback, int timeoutMs)
@@ -147,15 +174,19 @@ void Plugins::readConnection()
                             {QStringLiteral("url"), url},
                             {QStringLiteral("plugin"), entry.value(QStringLiteral("plugin")).toString()}};
     }
+    QList<McpServer *> gone;
     for (auto it = m_clients.begin(); it != m_clients.end();) {
         if (urls.value(it.key()) != it.value()->url()) {
-            it.value()->deleteLater();
+            gone << it.value();
             it = m_clients.erase(it);
         } else {
             ++it;
         }
     }
     m_urls = urls;
+    // before the views hear of the new servers, so they are free to ask those
+    for (McpServer *server : gone)
+        server->retire();
     if (list != m_servers) {
         m_servers = list;
         emit serversChanged();
@@ -211,6 +242,7 @@ McpServer *Plugins::server(const QString &name)
     if (!server) {
         server = new McpServer(name, m_urls.value(name), m_engine, this);
         QJSEngine::setObjectOwnership(server, QJSEngine::CppOwnership);
+        connect(server, &McpServer::tokenChanged, this, [this, name] { probe(name); });
         m_clients.insert(name, server);
     }
     return server;
