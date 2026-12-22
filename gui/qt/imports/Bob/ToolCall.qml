@@ -71,7 +71,7 @@ Rectangle {
                         visible: !call.item.waiting && !call.item.running && (call.item.status === "completed" || call.item.status === "error")
                         anchors.centerIn: parent
                         readonly property bool failed: call.item.status === "error" && call.tone !== "ok"
-                        name: failed ? "x" : "check"
+                        name: failed ? "x" : call.tone === "error" || call.tone === "warn" ? "alert" : "check"
                         size: 15
                         color: failed || call.tone === "error" ? Theme.error : call.tone === "warn" ? Theme.warn : Theme.ok
                     }
