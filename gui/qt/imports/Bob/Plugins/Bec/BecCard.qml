@@ -430,6 +430,7 @@ ColumnLayout {
             verticalPadding: 8
             enabled: !!modelData.url
             text: modelData.title
+            tip: modelData.url
             onClicked: Desktop.openExternal(modelData.url)
             HoverHandler {
                 cursorShape: link.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
