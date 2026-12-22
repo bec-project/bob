@@ -83,7 +83,8 @@ Item {
     Timer {
         interval: 30000
         repeat: true
-        running: panel.visible
+        triggeredOnStart: true
+        running: panel.visible && panel.Window.visibility !== Window.Minimized
         onTriggered: if (!panel.loading) panel.load()
     }
 
