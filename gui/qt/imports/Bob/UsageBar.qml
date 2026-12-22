@@ -32,15 +32,14 @@ Rectangle {
         id: flick
         anchors.fill: parent
         anchors.leftMargin: 16
-        anchors.rightMargin: 16
-        contentWidth: stats.width
+        anchors.rightMargin: compact.width + 28
+        contentWidth: stats.implicitWidth
         flickableDirection: Flickable.HorizontalFlick
         boundsBehavior: Flickable.StopAtBounds
         clip: true
 
         RowLayout {
             id: stats
-            width: Math.max(flick.width, implicitWidth)
             height: flick.height
             spacing: 12
 
@@ -115,19 +114,20 @@ Rectangle {
                 visible: !!bar.usage.cost
                 text: bar.b(bar.usage.cost)
             }
-            Item {
-                Layout.fillWidth: true
-            }
-            AppButton {
-                text: qsTr("Compact")
-                iconName: "compress"
-                small: true
-                variant: "ghost"
-                enabled: !Chat.busy && !Chat.compacting
-                tip: qsTr("Summarise the chat so far; later messages start from the summary")
-                onClicked: Chat.compact()
-            }
         }
+    }
+    AppButton {
+        id: compact
+        anchors.right: parent.right
+        anchors.rightMargin: 16
+        anchors.verticalCenter: parent.verticalCenter
+        text: qsTr("Compact")
+        iconName: "compress"
+        small: true
+        variant: "ghost"
+        enabled: !Chat.busy && !Chat.compacting
+        tip: qsTr("Summarise the chat so far; later messages start from the summary")
+        onClicked: Chat.compact()
     }
 
     component Stat: Text {
