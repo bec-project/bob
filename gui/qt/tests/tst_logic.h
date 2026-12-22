@@ -37,6 +37,7 @@ private slots:
     void buildsTheThreadsRows();
     void keepsTheThreadsRowsRightAsTheChatChanges();
     void opensACompactionSummaryOntoAllItsParts();
+    void marksWhereAChatWasCompacted();
     void showsAnEmptyChatAndASubAgentsSteps();
     void keepsTheChatListsRowsWhenTheOrderChanges();
     void readsAndSavesSettings();

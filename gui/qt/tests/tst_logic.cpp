@@ -36,6 +36,13 @@ MessageEntry user(const QString &id, double created, const QString &text = QStri
             {QJsonObject{{"id", "prt_" + id}, {"sessionID", "ses_1"}, {"messageID", id}, {"type", "text"}, {"text", text}}}};
 }
 
+MessageEntry compaction(const QString &id, double created)
+{
+    MessageEntry entry = user(id, created);
+    entry.parts = {QJsonObject{{"id", "prt_" + id}, {"sessionID", "ses_1"}, {"messageID", id}, {"type", "compaction"}, {"auto", true}}};
+    return entry;
+}
+
 MessageEntry assistant(const QString &id, const QString &parent, double created, double completed = 0, double input = 10)
 {
     QJsonObject time{{"created", created}};
@@ -414,7 +421,7 @@ void TestLogic::makesToolTextReadable()
 
 void TestLogic::opensACompactionSummaryOntoAllItsParts()
 {
-    MessageEntry prompt = user("msg_1", 1000, "Compact");
+    const MessageEntry prompt = compaction("msg_1", 1000);
     MessageEntry summary = assistant("msg_2", "msg_1", 1100, 1300);
     summary.info.insert("summary", true);
     summary.parts = {json(R"({"id":"prt_r","type":"reasoning","text":"Sorting","time":{"start":1100,"end":1150}})"),
@@ -427,10 +434,56 @@ void TestLogic::opensACompactionSummaryOntoAllItsParts()
     input.entries = &entries;
     input.expanded = &expanded;
     model.update(input);
-    QCOMPARE(kinds(model), (QStringList{"user", "summary", "footer"}));
+    QCOMPARE(kinds(model), (QStringList{"compaction", "summary", "footer"}));
     expanded.insert(QStringLiteral("s:msg_2"), true);
     model.update(input);
-    QCOMPARE(kinds(model), (QStringList{"user", "summary", "thinking", "tool", "markdown", "footer"}));
+    QCOMPARE(kinds(model), (QStringList{"compaction", "summary", "thinking", "tool", "markdown", "footer"}));
+}
+
+void TestLogic::marksWhereAChatWasCompacted()
+{
+    QList<MessageEntry> entries = {user("msg_1", 1000, "Explain"), assistant("msg_2", "msg_1", 1100, 1200),
+                                   compaction("msg_3", 1300)};
+    ThreadModel model(false);
+    ThreadModel::Input input;
+    input.entries = &entries;
+    input.busy = true;
+    auto state = [&] {
+        model.update(input);
+        return model.rows()[2].item["state"].toString();
+    };
+    QCOMPARE(state(), QStringLiteral("running"));
+    QCOMPARE(kinds(model), (QStringList{"user", "footer", "compaction", "working", "footer"}));
+    QVERIFY(model.rows()[2].item["auto"].toBool());
+
+    entries << assistant("msg_4", "msg_3", 1310);
+    entries[3].info.insert("summary", true);
+    entries[3].parts = {json(R"({"id":"prt_x","type":"text","text":"So far: the broker."})")};
+    QCOMPARE(state(), QStringLiteral("running"));
+    entries[3].info.insert("finish", "stop");
+    QCOMPARE(state(), QStringLiteral("done"));
+
+    // a failed one ends too, and a stopped one says nothing of how it ended
+    input.busy = false;
+    entries[3].info.insert("finish", "error");
+    entries[3].info.insert("error", json(R"({"name":"ContextOverflowError","data":{"message":"Session too large to compact"}})"));
+    QCOMPARE(state(), QStringLiteral("failed"));
+    QCOMPARE(kinds(model), (QStringList{"user", "footer", "compaction", "summary", "error", "footer"}));
+    const QList<QJsonObject> text = entries[3].parts;
+    entries[3].parts = {json(R"({"id":"prt_s","type":"step-start"})")};
+    model.update(input);
+    QCOMPARE(kinds(model), (QStringList{"user", "footer", "compaction", "error", "footer"}));
+    entries[3].parts = text;
+    entries[3].info.remove("finish");
+    entries[3].info.remove("error");
+    QCOMPARE(state(), QStringLiteral("failed"));
+
+    // OpenCode goes on with a prompt of its own, which nobody typed
+    entries[3].info.insert("finish", "stop");
+    entries << user("msg_5", 1400) << assistant("msg_6", "msg_5", 1410, 1500);
+    entries[4].parts[0].insert("synthetic", true);
+    QCOMPARE(state(), QStringLiteral("done"));
+    QCOMPARE(kinds(model), (QStringList{"user", "footer", "compaction", "summary", "footer", "footer"}));
 }
 
 void TestLogic::buildsTheThreadsRows()

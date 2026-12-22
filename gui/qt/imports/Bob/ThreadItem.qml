@@ -192,8 +192,10 @@ Item {
             Text {
                 Layout.fillWidth: true
                 Layout.maximumWidth: Math.ceil(implicitWidth)
-                text: row.item.auto ? qsTr("Chat compacted automatically: what follows continues from a summary.")
-                                    : qsTr("Chat compacted: what follows continues from a summary.")
+                text: row.item.state === "running" ? qsTr("Compacting the chat…")
+                    : row.item.state === "failed" ? qsTr("The chat was not compacted.")
+                    : row.item.auto ? qsTr("Chat compacted automatically: what follows continues from a summary.")
+                    : qsTr("Chat compacted: what follows continues from a summary.")
                 color: Theme.text3
                 font.pixelSize: 12
                 wrapMode: Text.Wrap

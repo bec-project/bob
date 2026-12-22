@@ -4,6 +4,8 @@
 
 #include <QDateTime>
 
+#include <algorithm>
+
 namespace {
 
 const int outputLimit = 20000;
@@ -27,6 +29,12 @@ bool hasError(const QJsonObject &info)
 {
     const QJsonValue error = info.value(QStringLiteral("error"));
     return !error.isUndefined() && !error.isNull();
+}
+
+// A summary that ended, and without an error: only then does OpenCode leave out what it sums up.
+bool endsCompaction(const QJsonObject &info)
+{
+    return info.value(QStringLiteral("summary")).toBool() && !str(info, "finish").isEmpty() && !hasError(info);
 }
 
 QString userText(const MessageEntry &entry)
@@ -228,6 +236,18 @@ void ThreadModel::addTurn(QList<Row> &rows, const Input &input, const Turn &turn
             rows << row(QStringLiteral("u:") + turn.id, QStringLiteral("user"), {{QStringLiteral("text"), text}},
                         undone);
         }
+        // OpenCode compacts a chat with a message of its own, which the summary answers
+        for (const QJsonObject &part : entries[turn.user].parts) {
+            if (str(part, "type") != QStringLiteral("compaction"))
+                continue;
+            const bool done = std::any_of(turn.steps.begin(), turn.steps.end(),
+                                          [&](int step) { return endsCompaction(entries[step].info); });
+            rows << row(str(part, "id"), QStringLiteral("compaction"),
+                        {{QStringLiteral("auto"), part.value(QStringLiteral("auto")).toBool()},
+                         {QStringLiteral("state"), done ? QStringLiteral("done") : live ? QStringLiteral("running")
+                                                                                        : QStringLiteral("failed")}},
+                        undone);
+        }
     }
     for (int s = 0; s < turn.steps.size(); ++s)
         addStep(rows, input, entries[turn.steps[s]], live && s == turn.steps.size() - 1, undone);
@@ -289,12 +309,15 @@ void ThreadModel::addStep(QList<Row> &rows, const Input &input, const MessageEnt
     const QString id = step.id();
     if (step.info.value(QStringLiteral("summary")).toBool()) {
         // a compaction's summary: a heading that opens onto every part of the step, as written
-        const QString key = QStringLiteral("s:") + id;
-        const bool expanded = input.expanded ? input.expanded->value(key, false) : false;
-        rows << row(key, QStringLiteral("summary"), {{QStringLiteral("expanded"), expanded}}, undone);
-        if (expanded) {
-            for (const QJsonObject &part : step.parts)
-                addPart(rows, input, part, live, undone);
+        QList<Row> parts;
+        for (const QJsonObject &part : step.parts)
+            addPart(parts, input, part, live, undone);
+        if (!parts.isEmpty()) {
+            const QString key = QStringLiteral("s:") + id;
+            const bool expanded = input.expanded ? input.expanded->value(key, false) : false;
+            rows << row(key, QStringLiteral("summary"), {{QStringLiteral("expanded"), expanded}}, undone);
+            if (expanded)
+                rows << parts;
         }
     } else {
         for (const QJsonObject &part : step.parts)
@@ -345,9 +368,6 @@ void ThreadModel::addPart(QList<Row> &rows, const Input &input, const QJsonObjec
                 rows << row(key, QStringLiteral("markdown"), {{QStringLiteral("text"), blocks[i].text}}, undone);
             }
         }
-    } else if (type == QStringLiteral("compaction")) {
-        rows << row(id, QStringLiteral("compaction"), {{QStringLiteral("auto"), part.value(QStringLiteral("auto")).toBool()}},
-                    undone);
     } else if (type == QStringLiteral("tool")) {
         const QString tool = str(part, "tool");
         const QJsonObject state = obj(part, "state");
