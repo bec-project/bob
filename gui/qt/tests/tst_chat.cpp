@@ -5,6 +5,7 @@
 #include "fakeopencode.h"
 #include "prefs.h"
 
+#include <QPointer>
 #include <QSettings>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -343,6 +344,30 @@ private slots:
         QVERIFY(request().value("subAgent").toBool());
         QCOMPARE(m_chat->sessions()->count(), 1);
         QVERIFY(m_chat->sessions()->index(0).data(SessionListModel::WaitingRole).toBool());
+    }
+
+    void followsTheSubAgentsOfTheOpenChat()
+    {
+        m_server->push(QStringLiteral("session.created"), {{"info", QJsonObject{{"id", "ses_sub"}, {"parentID", "ses_1"}}}});
+        QPointer<ThreadModel> steps = m_chat->stepsModel(QStringLiteral("ses_sub"));
+        QVERIFY(steps);
+        QCOMPARE(m_chat->stepsModel(QStringLiteral("ses_sub")), steps.data());
+        const auto status = [this](const QString &type) {
+            m_server->push(QStringLiteral("session.status"), {{"sessionID", "ses_sub"}, {"status", QJsonObject{{"type", type}}}});
+        };
+        status(QStringLiteral("busy"));
+        QTRY_VERIFY(m_chat->running());
+        QVERIFY(!m_chat->busy());
+
+        // it goes on behind another chat
+        m_chat->selectSession(QString());
+        QVERIFY(!m_chat->running());
+        QVERIFY(!steps);
+        m_chat->selectSession(QStringLiteral("ses_1"));
+        m_chat->stepsModel(QStringLiteral("ses_sub"));
+        QVERIFY(m_chat->running());
+        status(QStringLiteral("idle"));
+        QTRY_VERIFY(!m_chat->running());
     }
 
     void sendsOneAnswerToARequest()

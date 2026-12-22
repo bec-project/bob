@@ -210,8 +210,10 @@ private:
     void onChanged(const QString &sessionID, int areas);
     void onSessionDeleted(const QString &sessionID);
     void setCurrent(const QString &id);
-    // Forgets the open chat and the steps of sub-agents, as a new connection does.
+    // Forgets the open chat, as a new connection does.
     void resetViews();
+    // Empties the thread and the steps of its sub-agents, for another chat.
+    void resetThread();
     // Sends a prompt to the open chat, or to a new one. Returns false when nothing can be sent now.
     bool submit(const QString &text, bool fromDraft);
     // Puts a prompt that did not arrive in front of what was typed since.
@@ -258,6 +260,7 @@ private:
     ThreadModel *m_thread;
     RequestListModel *m_permissions;
     RequestListModel *m_questions;
+    // The steps of the open chat's sub-agents, by their session
     QHash<QString, ThreadModel *> m_children;
     int m_dirty = 0;
     QTimer m_flush;

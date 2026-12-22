@@ -410,7 +410,9 @@ void Chat::flush()
     if (dirty & Thread)
         m_thread->update(threadInput(m_currentId));
     if (dirty & Children) {
-        for (auto it = m_children.cbegin(); it != m_children.cend(); ++it)
+        // a copy: a new row can show a sub-agent of the sub-agent
+        const QHash<QString, ThreadModel *> children = m_children;
+        for (auto it = children.cbegin(); it != children.cend(); ++it)
             it.value()->update(threadInput(it.key()));
     }
     if (dirty & Usage)
@@ -539,12 +541,17 @@ void Chat::leaveBob()
 void Chat::resetViews()
 {
     m_usageTimer.stop();
+    resetThread();
     m_currentId.clear();
     m_creating = false;
     m_answering.clear();
     // nobody says any more whether these arrived
     while (!m_sending.isEmpty())
         returnToDraft(m_sending.takeLast());
+}
+
+void Chat::resetThread()
+{
     // its rows show the sub-agents' steps
     m_thread->reset();
     qDeleteAll(m_children);
@@ -623,7 +630,7 @@ void Chat::onSessionDeleted(const QString &sessionID)
 void Chat::setCurrent(const QString &id)
 {
     if (id != m_currentId) {
-        m_thread->reset();
+        resetThread();
         m_recall = {};
     }
     m_currentId = id;
