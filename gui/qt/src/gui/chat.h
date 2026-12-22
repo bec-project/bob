@@ -2,12 +2,14 @@
 
 #include "chatclient.h"
 #include "chatlogic.h"
+#include "requestlistmodel.h"
 #include "sessionlistmodel.h"
 #include "threadmodel.h"
 
 #include <QHash>
 #include <QObject>
 #include <QQmlEngine>
+#include <QSet>
 #include <QTimer>
 #include <QVariantList>
 
@@ -65,8 +67,8 @@ class Chat : public QObject
     Q_PROPERTY(QVariantList mcpServers READ mcpServers NOTIFY mcpChanged)
 
     // The open chat's permission requests and questions, oldest first
-    Q_PROPERTY(QVariantList permissions READ permissions NOTIFY requestsChanged)
-    Q_PROPERTY(QVariantList questions READ questions NOTIFY requestsChanged)
+    Q_PROPERTY(RequestListModel *permissions READ permissions CONSTANT)
+    Q_PROPERTY(RequestListModel *questions READ questions CONSTANT)
     // The agent's todo list for the open chat
     Q_PROPERTY(QVariantList todos READ todos NOTIFY todosChanged)
     // What each prompt of the open chat changed, newest first
@@ -109,8 +111,8 @@ public:
     QStringList agentOptions() const;
     QString activeAgent() const;
     QVariantList mcpServers() const;
-    QVariantList permissions() const;
-    QVariantList questions() const;
+    RequestListModel *permissions() const { return m_permissions; }
+    RequestListModel *questions() const { return m_questions; }
     QVariantList todos() const;
     QVariantList changes() const;
     int changedFiles() const;
@@ -134,6 +136,7 @@ public:
     Q_INVOKABLE void abort();
     Q_INVOKABLE void renameSession(const QString &id, const QString &title);
     Q_INVOKABLE void deleteSession(const QString &id);
+    // A request takes one answer; when that does not reach OpenCode, it can be answered again.
     // reply is once, always or reject
     Q_INVOKABLE void replyPermission(const QString &id, const QString &reply);
     // One list of chosen labels per question
@@ -171,7 +174,6 @@ signals:
     void usageChanged();
     void modelsChanged();
     void mcpChanged();
-    void requestsChanged();
     void todosChanged();
     void changesChanged();
     void noticeChanged();
@@ -179,8 +181,6 @@ signals:
     void draftChanged();
     // The draft holds something for the user to go on with: focus the composer.
     void composeRequested();
-    // A reply to the permission request `id` did not reach OpenCode; the request is still open.
-    void permissionReplyFailed(const QString &id);
 
 private:
     enum Dirty {
@@ -198,6 +198,8 @@ private:
     void fail(const ApiError &error);
     // A notice for a failed request, or nothing
     ChatClient::Done failNotice();
+    // Sends the user's answer to the request `id`, unless one is on its way.
+    void answer(const QString &id, const std::function<bool(ChatClient::Done)> &send);
     void touch(int dirty);
     void flush();
     void evaluateJoin();
@@ -218,6 +220,7 @@ private:
     // The agent the user picked while the server offers it, or empty
     QString pickedAgent() const;
     ThreadModel::Input threadInput(const QString &sessionID) const;
+    void updateRequests();
     void updateUsage();
 
     Bob *m_bob;
@@ -243,8 +246,13 @@ private:
     QStringList m_sent;
     ChatLogic::Recall m_recall;
 
+    // Requests whose answer is on its way
+    QSet<QString> m_answering;
+
     SessionListModel *m_sessionList;
     ThreadModel *m_thread;
+    RequestListModel *m_permissions;
+    RequestListModel *m_questions;
     QHash<QString, ThreadModel *> m_children;
     int m_dirty = 0;
     QTimer m_flush;

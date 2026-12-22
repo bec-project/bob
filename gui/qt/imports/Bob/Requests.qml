@@ -6,7 +6,7 @@ import Bob.Backend
 Item {
     id: requests
 
-    visible: Chat.permissions.length + Chat.questions.length > 0
+    visible: permissions.count + questions.count > 0
     implicitHeight: visible ? column.implicitHeight : 0
 
     // Ctrl+Enter (⌘↵ or ⌃↵ on macOS) allows the oldest request once, wherever the focus is: a
@@ -16,11 +16,7 @@ Item {
         sequences: Qt.platform.os === "osx" ? ["Ctrl+Return", "Ctrl+Enter", "Meta+Return", "Meta+Enter"]
                                             : ["Ctrl+Return", "Ctrl+Enter"]
         enabled: permissions.count > 0
-        onActivated: {
-            const card = permissions.itemAt(0)
-            if (card && !card.answering)
-                card.answer("once")
-        }
+        onActivated: Chat.replyPermission(permissions.itemAt(0).request.id, "once")
     }
 
     ColumnLayout {
@@ -33,19 +29,16 @@ Item {
             id: permissions
             model: Chat.permissions
             delegate: PermissionCard {
-                required property var modelData
                 required property int index
                 Layout.fillWidth: true
-                request: modelData
                 shortcut: index === 0 ? allow.nativeText : ""
             }
         }
         Repeater {
+            id: questions
             model: Chat.questions
             delegate: QuestionCard {
-                required property var modelData
                 Layout.fillWidth: true
-                request: modelData
             }
         }
     }

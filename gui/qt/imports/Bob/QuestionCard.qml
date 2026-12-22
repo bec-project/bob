@@ -8,6 +8,8 @@ RequestCard {
     id: card
 
     required property var request
+    // the answer is on its way
+    required property bool answering
     readonly property var questions: request.questions ?? []
     // chosen labels and typed answers, per question
     property var answers: questions.map(() => [])
@@ -121,12 +123,13 @@ RequestCard {
         AppButton {
             text: qsTr("Answer")
             variant: "primary"
-            enabled: card.complete
+            enabled: card.complete && !card.answering
             onClicked: Chat.replyQuestion(card.request.id,
                 card.answers.map((list, i) => card.custom[i].trim() ? list.concat([card.custom[i].trim()]) : list))
         }
         AppButton {
             text: qsTr("Dismiss")
+            enabled: !card.answering
             onClicked: Chat.rejectQuestion(card.request.id)
         }
     }

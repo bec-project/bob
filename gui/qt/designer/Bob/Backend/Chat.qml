@@ -34,8 +34,8 @@ QtObject {
         { name: "docs", status: "failed", error: "connection refused", tone: "error", text: "cannot connect", retry: true,
           detail: "MCP server docs: cannot connect (connection refused). Click to connect again." }
     ]
-    property var permissions: []
-    property var questions: []
+    property ListModel permissions: ListModel {}
+    property ListModel questions: ListModel {}
     property var todos: [
         { content: "List the folders", status: "completed" },
         { content: "Read the README", status: "in_progress" },
@@ -74,7 +74,6 @@ QtObject {
     ]
 
     signal composeRequested()
-    signal permissionReplyFailed(string id)
 
     function connectTo(connection) {}
     function joinBob() {}

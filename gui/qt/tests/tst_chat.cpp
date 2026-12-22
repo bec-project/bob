@@ -21,6 +21,11 @@ QJsonObject session(const QString &id, int updated, const QString &revert = {})
     return object;
 }
 
+QJsonObject question(const QString &id, const QString &sessionID = QStringLiteral("ses_1"))
+{
+    return {{"id", id}, {"sessionID", sessionID}, {"questions", QJsonArray{QJsonObject{{"question", "Which motor?"}}}}};
+}
+
 QJsonObject prompt(const QString &id, const QString &text)
 {
     return {{"info", QJsonObject{{"id", id}, {"sessionID", "ses_1"}, {"role", "user"}}},
@@ -233,6 +238,63 @@ private slots:
         m_chat->send(QStringLiteral("read samx"));
         QTRY_COMPARE(m_server->requests.count(promptRequest), 2);
         QCOMPARE(m_server->lastBody.value("agent").toString(), QStringLiteral("build"));
+    }
+
+    // The card of a request holds what the user chose and typed, as long as the request has its row.
+    void keepsARequestsRowUntilItIsAnswered()
+    {
+        RequestListModel *questions = m_chat->questions();
+        QSignalSpy resets(questions, &QAbstractItemModel::modelReset);
+        m_server->push(QStringLiteral("question.asked"), question("que_2"));
+        QTRY_COMPARE(questions->count(), 1);
+        const QPersistentModelIndex row = questions->index(0);
+        m_server->push(QStringLiteral("question.asked"), question("que_0", "ses_2"));
+        m_server->push(QStringLiteral("question.asked"), question("que_1"));
+        QTRY_COMPARE(questions->count(), 2);
+        QCOMPARE(row.row(), 1);
+        QCOMPARE(row.data(RequestListModel::RequestRole).toMap().value("id").toString(), QStringLiteral("que_2"));
+        m_server->push(QStringLiteral("question.replied"), {{"sessionID", "ses_1"}, {"requestID", "que_1"}});
+        QTRY_COMPARE(questions->count(), 1);
+        QCOMPARE(row.row(), 0);
+
+        // everything loads again after a lost connection
+        m_server->answers.insert(QStringLiteral("GET /question"), QJsonArray{question("que_2"), question("que_3")});
+        m_server->dropStreams();
+        QTRY_COMPARE_WITH_TIMEOUT(questions->count(), 2, 10000);
+        QCOMPARE(row.row(), 0);
+        QCOMPARE(resets.size(), 0);
+
+        // another chat has its own
+        m_chat->selectSession(QString());
+        QTRY_COMPARE(questions->count(), 0);
+    }
+
+    void sendsOneAnswerToARequest()
+    {
+        const QString reply = QStringLiteral("POST /permission/per_1/reply");
+        RequestListModel *permissions = m_chat->permissions();
+        m_server->push(QStringLiteral("permission.asked"), {{"id", "per_1"}, {"sessionID", "ses_1"}, {"permission", "bash"}});
+        QTRY_COMPARE(permissions->count(), 1);
+        const QPersistentModelIndex row = permissions->index(0);
+
+        // it did not arrive: the request can be answered again
+        m_server->failures.insert(reply, 500);
+        m_server->delays.insert(reply, 300);
+        m_chat->replyPermission(QStringLiteral("per_1"), QStringLiteral("once"));
+        QTRY_VERIFY(row.data(RequestListModel::AnsweringRole).toBool());
+        QTRY_VERIFY(!row.data(RequestListModel::AnsweringRole).toBool());
+        QCOMPARE(m_chat->notice().value("tone").toString(), QStringLiteral("error"));
+
+        // a double click
+        m_server->failures.clear();
+        m_server->delays.clear();
+        m_server->requests.clear();
+        m_server->answers.insert(reply, QJsonObject());
+        m_chat->replyPermission(QStringLiteral("per_1"), QStringLiteral("once"));
+        m_chat->replyPermission(QStringLiteral("per_1"), QStringLiteral("reject"));
+        QTRY_COMPARE(permissions->count(), 0);
+        QCOMPARE(m_server->requests.count(reply), 1);
+        QCOMPARE(m_server->lastBody.value("reply").toString(), QStringLiteral("once"));
     }
 
     void opensTheSameChatAfterAReconnect()

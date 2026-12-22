@@ -64,6 +64,8 @@ Chat::Chat(Bob *bob, Prefs *prefs, QObject *parent)
     , m_client(new ChatClient(this))
     , m_sessionList(new SessionListModel(this))
     , m_thread(new ThreadModel(false, this))
+    , m_permissions(new RequestListModel(this))
+    , m_questions(new RequestListModel(this))
 {
     m_flush.setSingleShot(true);
     m_flush.setInterval(16);
@@ -283,17 +285,20 @@ QVariantList Chat::mcpServers() const
     return servers;
 }
 
-QVariantList Chat::permissions() const
+void Chat::updateRequests()
 {
-    QList<QJsonObject> mine;
-    for (const QJsonObject &request : m_client->data().permissions) {
-        if (str(request, "sessionID") == m_currentId)
-            mine << request;
-    }
-    std::sort(mine.begin(), mine.end(), [](const QJsonObject &a, const QJsonObject &b) { return str(a, "id") < str(b, "id"); });
+    const auto mine = [this](const QHash<QString, QJsonObject> &requests) {
+        QList<QJsonObject> list;
+        for (const QJsonObject &request : requests) {
+            if (str(request, "sessionID") == m_currentId)
+                list << request;
+        }
+        std::sort(list.begin(), list.end(), [](const QJsonObject &a, const QJsonObject &b) { return str(a, "id") < str(b, "id"); });
+        return list;
+    };
     const QList<MessageEntry> entries = m_client->data().messages.value(m_currentId);
-    QVariantList list;
-    for (const QJsonObject &request : mine) {
+    QList<RequestListModel::Row> permissions;
+    for (const QJsonObject &request : mine(m_client->data().permissions)) {
         const QString callID = str(obj(request, "tool"), "callID");
         QJsonObject tool;
         for (auto entry = entries.crbegin(); entry != entries.crend() && tool.isEmpty() && !callID.isEmpty(); ++entry) {
@@ -308,30 +313,21 @@ QVariantList Chat::permissions() const
         QStringList always;
         for (const QJsonValue &pattern : request.value(QStringLiteral("always")).toArray())
             always << pattern.toString();
-        list << QVariantMap{
-            {QStringLiteral("id"), str(request, "id")},
-            {QStringLiteral("title"), view.title},
-            {QStringLiteral("detail"), view.detail},
-            {QStringLiteral("tool"), str(tool, "tool")},
-            {QStringLiteral("permission"), str(request, "permission")},
-            {QStringLiteral("always"), always},
-        };
+        const QString id = str(request, "id");
+        permissions << RequestListModel::Row{id,
+                                             {{QStringLiteral("id"), id},
+                                              {QStringLiteral("title"), view.title},
+                                              {QStringLiteral("detail"), view.detail},
+                                              {QStringLiteral("tool"), str(tool, "tool")},
+                                              {QStringLiteral("permission"), str(request, "permission")},
+                                              {QStringLiteral("always"), always}},
+                                             m_answering.contains(id)};
     }
-    return list;
-}
-
-QVariantList Chat::questions() const
-{
-    QList<QJsonObject> mine;
-    for (const QJsonObject &request : m_client->data().questions) {
-        if (str(request, "sessionID") == m_currentId)
-            mine << request;
-    }
-    std::sort(mine.begin(), mine.end(), [](const QJsonObject &a, const QJsonObject &b) { return str(a, "id") < str(b, "id"); });
-    QVariantList list;
-    for (const QJsonObject &request : mine)
-        list << request.toVariantMap();
-    return list;
+    m_permissions->update(permissions);
+    QList<RequestListModel::Row> questions;
+    for (const QJsonObject &request : mine(m_client->data().questions))
+        questions << RequestListModel::Row{str(request, "id"), request.toVariantMap(), m_answering.contains(str(request, "id"))};
+    m_questions->update(questions);
 }
 
 QVariantList Chat::todos() const
@@ -436,7 +432,7 @@ void Chat::flush()
         emit currentChanged();
     }
     if (dirty & Requests)
-        emit requestsChanged();
+        updateRequests();
     if (dirty & Todos)
         emit todosChanged();
     if (dirty & Changes)
@@ -547,6 +543,7 @@ void Chat::resetViews()
     m_usageTimer.stop();
     m_currentId.clear();
     m_creating = false;
+    m_answering.clear();
     // its rows show the sub-agents' steps
     m_thread->reset();
     qDeleteAll(m_children);
@@ -729,26 +726,35 @@ void Chat::deleteSession(const QString &id)
     m_client->deleteSession(id, failNotice());
 }
 
-void Chat::replyPermission(const QString &id, const QString &reply)
+void Chat::answer(const QString &id, const std::function<bool(ChatClient::Done)> &send)
 {
-    const bool sent = m_client->replyPermission(id, reply, [this, id](const std::optional<ApiError> &error) {
-        if (!error)
-            return;
-        fail(*error);
-        emit permissionReplyFailed(id);
+    if (m_answering.contains(id))
+        return;
+    m_answering.insert(id);
+    const bool sent = send([this, id](const std::optional<ApiError> &error) {
+        m_answering.remove(id);
+        touch(Requests);
+        if (error)
+            fail(*error);
     });
     if (!sent)
-        emit permissionReplyFailed(id);
+        m_answering.remove(id);
+    touch(Requests);
+}
+
+void Chat::replyPermission(const QString &id, const QString &reply)
+{
+    answer(id, [&](ChatClient::Done done) { return m_client->replyPermission(id, reply, done); });
 }
 
 void Chat::replyQuestion(const QString &id, const QVariantList &answers)
 {
-    m_client->replyQuestion(id, QJsonArray::fromVariantList(answers), failNotice());
+    answer(id, [&](ChatClient::Done done) { return m_client->replyQuestion(id, QJsonArray::fromVariantList(answers), done); });
 }
 
 void Chat::rejectQuestion(const QString &id)
 {
-    m_client->rejectQuestion(id, failNotice());
+    answer(id, [&](ChatClient::Done done) { return m_client->rejectQuestion(id, done); });
 }
 
 void Chat::compact()

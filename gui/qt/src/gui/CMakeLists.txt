@@ -10,6 +10,8 @@ qt_add_qml_module(bobbackend
         desktop.cpp desktop.h
         markdowntext.cpp markdowntext.h
         prefs.cpp prefs.h
+        requestlistmodel.cpp requestlistmodel.h
+        rowsync.h
         sessionlistmodel.cpp sessionlistmodel.h
         threadmodel.cpp threadmodel.h
 )

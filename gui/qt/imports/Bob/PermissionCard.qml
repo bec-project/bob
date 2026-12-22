@@ -8,26 +8,13 @@ RequestCard {
     id: card
 
     required property var request
-    property bool answering: false
+    // the answer is on its way
+    required property bool answering
     // the keys that allow this request once, on the oldest request only (see Requests.qml)
     property string shortcut: ""
 
-    function answer(reply) {
-        answering = true
-        Chat.replyPermission(request.id, reply)
-    }
-
     // a new request takes the keyboard, so Enter allows it once
     Component.onCompleted: allowOnce.forceActiveFocus(Qt.TabFocusReason)
-
-    // the request stays open when the reply fails: answer it again
-    Connections {
-        target: Chat
-        function onPermissionReplyFailed(id) {
-            if (id === card.request.id)
-                card.answering = false
-        }
-    }
 
     RowLayout {
         spacing: 8
@@ -89,20 +76,20 @@ RequestCard {
             variant: "primary"
             enabled: !card.answering
             tip: card.shortcut
-            onClicked: card.answer("once")
+            onClicked: Chat.replyPermission(card.request.id, "once")
         }
         AppButton {
             visible: card.request.always.length > 0
             text: qsTr("Always allow")
             enabled: !card.answering
             tip: qsTr("Always allow: %1").arg(card.request.always.join(", "))
-            onClicked: card.answer("always")
+            onClicked: Chat.replyPermission(card.request.id, "always")
         }
         AppButton {
             text: qsTr("Reject")
             variant: "danger"
             enabled: !card.answering
-            onClicked: card.answer("reject")
+            onClicked: Chat.replyPermission(card.request.id, "reject")
         }
     }
 }
