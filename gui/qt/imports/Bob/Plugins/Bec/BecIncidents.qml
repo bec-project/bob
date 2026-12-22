@@ -44,6 +44,7 @@ ColumnLayout {
                     spacing: 6
                     Text {
                         text: incident.modelData.ref
+                        textFormat: Text.PlainText
                         color: Theme.text3
                         font.family: Theme.mono
                         font.pixelSize: 12
@@ -51,6 +52,7 @@ ColumnLayout {
                     Text {
                         Layout.fillWidth: true
                         text: incident.modelData.title
+                        textFormat: Text.PlainText
                         color: Theme.text
                         font.weight: Font.DemiBold
                         font.pixelSize: 13
@@ -62,6 +64,7 @@ ColumnLayout {
                     }
                     Text {
                         text: incident.modelData.when
+                        textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 12
                     }
@@ -69,6 +72,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: incident.modelData.message
+                    textFormat: Text.PlainText
                     color: Theme.text2
                     font.family: Theme.mono
                     font.pixelSize: 12
@@ -80,31 +84,22 @@ ColumnLayout {
                     visible: !!incident.modelData.origin
                     Layout.fillWidth: true
                     text: incident.modelData.origin
-                          ? qsTr("raised at <code>%1</code>").arg(incident.modelData.origin.where)
-                            + (incident.modelData.origin.code ? "<br><code>" + incident.modelData.origin.code + "</code>" : "")
+                          ? qsTr("raised at %1").arg(incident.modelData.origin.where)
+                            + (incident.modelData.origin.code ? "\n" + incident.modelData.origin.code : "")
                           : ""
-                    textFormat: Text.StyledText
+                    textFormat: Text.PlainText
                     color: Theme.text3
+                    font.family: Theme.mono
                     font.pixelSize: 12
                     wrapMode: Text.WrapAnywhere
                 }
-                Text {
-                    visible: incident.modelData.likelyCause !== ""
-                    Layout.fillWidth: true
-                    text: qsTr("<b>Likely cause</b> %1").arg(incident.modelData.likelyCause)
-                    textFormat: Text.StyledText
-                    color: Theme.text
-                    font.pixelSize: 13
-                    wrapMode: Text.Wrap
+                Advice {
+                    label: qsTr("Likely cause")
+                    text: incident.modelData.likelyCause
                 }
-                Text {
-                    visible: incident.modelData.suggestion !== ""
-                    Layout.fillWidth: true
-                    text: qsTr("<b>Try</b> %1").arg(incident.modelData.suggestion)
-                    textFormat: Text.StyledText
-                    color: Theme.text
-                    font.pixelSize: 13
-                    wrapMode: Text.Wrap
+                Advice {
+                    label: qsTr("Try")
+                    text: incident.modelData.suggestion
                 }
                 Flow {
                     Layout.fillWidth: true
@@ -124,6 +119,7 @@ ColumnLayout {
                     Text {
                         visible: incident.modelData.related.length > 0
                         text: qsTr("with %1").arg(incident.modelData.related.join(", "))
+                        textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 12
                     }
@@ -167,6 +163,28 @@ ColumnLayout {
                     actions: view.actions
                 }
             }
+        }
+    }
+
+    component Advice: RowLayout {
+        property alias label: label.text
+        property alias text: body.text
+        visible: text !== ""
+        spacing: 6
+        Text {
+            id: label
+            Layout.alignment: Qt.AlignTop
+            color: Theme.text
+            font.pixelSize: 13
+            font.weight: Font.DemiBold
+        }
+        Text {
+            id: body
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            color: Theme.text
+            font.pixelSize: 13
+            wrapMode: Text.Wrap
         }
     }
 }

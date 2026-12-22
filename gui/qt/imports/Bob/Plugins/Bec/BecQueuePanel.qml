@@ -126,6 +126,7 @@ Item {
                     visible: panel.notice !== ""
                     Layout.fillWidth: true
                     text: panel.notice
+                    textFormat: Text.PlainText
                     color: Theme.text2
                     wrapMode: Text.Wrap
                 }
@@ -133,6 +134,7 @@ Item {
                     visible: panel.error !== ""
                     Layout.fillWidth: true
                     text: panel.error
+                    textFormat: Text.PlainText
                     color: Theme.error
                     wrapMode: Text.Wrap
                 }
@@ -146,6 +148,7 @@ Item {
                     visible: !!panel.queue
                     Layout.fillWidth: true
                     text: panel.queue ? panel.queue.summary : ""
+                    textFormat: Text.PlainText
                     color: Theme.text2
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -186,6 +189,7 @@ Item {
         id: historyEmpty
         Text {
             text: panel.history ? panel.history.summary : ""
+            textFormat: Text.PlainText
             color: Theme.text3
             wrapMode: Text.Wrap
         }

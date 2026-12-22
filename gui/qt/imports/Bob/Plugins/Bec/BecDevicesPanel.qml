@@ -97,6 +97,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: panel.error ? qsTr("Cannot reach the BEC MCP server") : panel.summary || qsTr("Connecting…")
+                textFormat: Text.PlainText
                 color: Theme.text2
                 font.pixelSize: 12
                 elide: Text.ElideRight
@@ -122,6 +123,7 @@ Item {
             Layout.fillWidth: true
             Layout.margins: 14
             text: panel.error
+            textFormat: Text.PlainText
             color: Theme.error
             font.pixelSize: 13
             wrapMode: Text.Wrap
@@ -130,6 +132,7 @@ Item {
             visible: !panel.loading && !panel.error && panel.devices.length > 0 && panel.shown.length === 0
             Layout.margins: 14
             text: qsTr("No device matches “%1”.").arg(filter.text)
+            textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 13
         }
@@ -169,6 +172,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: row.modelData.name
+                            textFormat: Text.PlainText
                             color: Theme.text
                             font.family: Theme.mono
                             font.pixelSize: 12
@@ -176,6 +180,7 @@ Item {
                         }
                         Text {
                             text: row.modelData.type ?? ""
+                            textFormat: Text.PlainText
                             color: Theme.text3
                             font.pixelSize: 12
                         }
@@ -200,12 +205,13 @@ Item {
                         visible: !!panel.reading.busy
                         spacing: 8
                         Spinner {}
-                        Text { text: qsTr("Reading %1…").arg(row.modelData.name); color: Theme.text3; font.pixelSize: 13 }
+                        Text { text: qsTr("Reading %1…").arg(row.modelData.name); textFormat: Text.PlainText; color: Theme.text3; font.pixelSize: 13 }
                     }
                     Text {
                         visible: !!panel.reading.error
                         Layout.fillWidth: true
                         text: panel.reading.error ?? ""
+                        textFormat: Text.PlainText
                         color: Theme.error
                         font.pixelSize: 13
                         wrapMode: Text.Wrap

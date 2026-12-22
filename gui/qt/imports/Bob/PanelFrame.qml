@@ -44,6 +44,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: frame.title
+                textFormat: Text.PlainText
                 color: Theme.text
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight

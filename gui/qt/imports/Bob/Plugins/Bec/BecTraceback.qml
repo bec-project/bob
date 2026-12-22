@@ -19,9 +19,10 @@ ColumnLayout {
             required property int index
             Layout.fillWidth: true
             text: (index > 0 ? (modelData.relation === "context" ? qsTr("during handling, ") : qsTr("which caused ")) : "")
-                  + "<code>" + modelData.text + "</code>"
-            textFormat: Text.StyledText
+                  + modelData.text
+            textFormat: Text.PlainText
             color: Theme.text
+            font.family: Theme.mono
             font.pixelSize: 12
             wrapMode: Text.WrapAnywhere
         }
@@ -46,6 +47,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: frame.modelData.where
+                    textFormat: Text.PlainText
                     elide: Text.ElideRight
                     color: Theme.text3
                     font.family: Theme.mono

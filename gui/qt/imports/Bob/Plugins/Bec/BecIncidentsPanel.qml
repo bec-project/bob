@@ -163,6 +163,7 @@ Item {
                         Text {
                             Layout.fillWidth: true
                             text: panel.detail ? panel.detail.title : ""
+                            textFormat: Text.PlainText
                             color: Theme.text
                             font.weight: Font.DemiBold
                         }
@@ -183,6 +184,7 @@ Item {
                         visible: !!panel.detail && !!panel.detail.error
                         Layout.fillWidth: true
                         text: panel.detail && panel.detail.error ? panel.detail.error : ""
+                        textFormat: Text.PlainText
                         color: Theme.error
                         wrapMode: Text.Wrap
                     }
@@ -191,6 +193,7 @@ Item {
                         visible: !!panel.detail && !!panel.detail.card && !!panel.detail.card.frames
                         Layout.fillWidth: true
                         text: panel.detail && panel.detail.card ? panel.detail.card.summary ?? "" : ""
+                        textFormat: Text.PlainText
                         color: Theme.text2
                         font.pixelSize: 12
                         wrapMode: Text.Wrap
@@ -229,6 +232,7 @@ Item {
                     visible: panel.error !== ""
                     Layout.fillWidth: true
                     text: panel.error
+                    textFormat: Text.PlainText
                     color: Theme.error
                     wrapMode: Text.Wrap
                 }
@@ -236,6 +240,7 @@ Item {
                     visible: !!panel.card
                     Layout.fillWidth: true
                     text: panel.card ? panel.card.summary : ""
+                    textFormat: Text.PlainText
                     color: Theme.text2
                     font.pixelSize: 13
                     wrapMode: Text.Wrap

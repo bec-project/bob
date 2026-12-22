@@ -24,11 +24,13 @@ ColumnLayout {
                 Text {
                     visible: record.modelData.id !== undefined
                     text: "#" + record.modelData.id
+                    textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                 }
                 Text {
                     text: record.modelData.time
+                    textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                     font.family: Theme.mono
@@ -39,6 +41,7 @@ ColumnLayout {
                 }
                 Text {
                     text: record.modelData.service
+                    textFormat: Text.PlainText
                     color: Theme.text2
                     font.pixelSize: 12
                 }
@@ -54,6 +57,7 @@ ColumnLayout {
             Text {
                 Layout.fillWidth: true
                 text: record.modelData.message
+                textFormat: Text.PlainText
                 color: record.modelData.tone && record.modelData.tone !== "neutral" ? Theme.tone(record.modelData.tone) : Theme.text
                 font.family: Theme.mono
                 font.pixelSize: 12
@@ -65,6 +69,7 @@ ColumnLayout {
                 text: record.modelData.traceback
                       ? record.modelData.traceback.exception + (record.modelData.traceback.origin ? qsTr(" at %1").arg(record.modelData.traceback.origin) : "")
                       : ""
+                textFormat: Text.PlainText
                 color: Theme.text2
                 font.family: Theme.mono
                 font.pixelSize: 11

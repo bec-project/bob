@@ -123,12 +123,14 @@ Dialog {
                             spacing: 2
                             Text {
                                 text: pluginRow.modelData.plugin.name + " · " + pluginRow.modelData.server
+                                textFormat: Text.PlainText
                                 color: Theme.text
                                 font.weight: Font.Medium
                             }
                             Text {
                                 Layout.fillWidth: true
                                 text: pluginRow.modelData.plugin.description
+                                textFormat: Text.PlainText
                                 color: Theme.text3
                                 font.pixelSize: 12
                                 wrapMode: Text.Wrap

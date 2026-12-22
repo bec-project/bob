@@ -26,6 +26,7 @@ ColumnLayout {
         Text {
             visible: !view.compact
             text: view.card.title ?? ""
+            textFormat: Text.PlainText
             color: Theme.text
             font.weight: Font.DemiBold
         }
@@ -42,6 +43,7 @@ ColumnLayout {
         visible: !view.compact && !!view.card.summary
         Layout.fillWidth: true
         text: view.card.summary ?? ""
+        textFormat: Text.PlainText
         color: Theme.text2
         wrapMode: Text.Wrap
     }
@@ -64,6 +66,7 @@ ColumnLayout {
                 spacing: 10
                 Text {
                     text: gauge.info.value ?? ""
+                    textFormat: Text.PlainText
                     color: Theme.text
                     font.pixelSize: 20
                     font.weight: Font.DemiBold
@@ -71,10 +74,12 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: gauge.info.label ?? ""
+                    textFormat: Text.PlainText
                     color: Theme.text3
                 }
                 Text {
                     text: gauge.info.age ?? ""
+                    textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                 }
@@ -102,11 +107,11 @@ ColumnLayout {
             RowLayout {
                 visible: (gauge.info.fraction ?? -1) >= 0
                 Layout.fillWidth: true
-                Text { text: gauge.info.low ?? ""; color: Theme.text3; font.pixelSize: 11 }
+                Text { text: gauge.info.low ?? ""; textFormat: Text.PlainText; color: Theme.text3; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
                 Text { text: qsTr("limits"); color: Theme.text3; font.pixelSize: 11 }
                 Item { Layout.fillWidth: true }
-                Text { text: gauge.info.high ?? ""; color: Theme.text3; font.pixelSize: 11 }
+                Text { text: gauge.info.high ?? ""; textFormat: Text.PlainText; color: Theme.text3; font.pixelSize: 11 }
             }
         }
     }
@@ -129,12 +134,14 @@ ColumnLayout {
                     y: 6
                     Text {
                         text: modelData.value
+                        textFormat: Text.PlainText
                         color: view.toneColor(modelData.tone)
                         font.pixelSize: 15
                         font.weight: Font.DemiBold
                     }
                     Text {
                         text: modelData.label
+                        textFormat: Text.PlainText
                         color: Theme.text3
                         font.pixelSize: 11
                     }
@@ -166,6 +173,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: finding.modelData.text
+                    textFormat: Text.PlainText
                     color: Theme.text
                     font.pixelSize: 13
                     wrapMode: Text.Wrap
@@ -174,10 +182,19 @@ ColumnLayout {
                     visible: finding.modelData.next !== ""
                     spacing: 6
                     Text {
-                        text: qsTr("Next: <code>%1</code>").arg(finding.modelData.next)
-                        textFormat: Text.StyledText
+                        text: qsTr("Next:")
                         color: Theme.text3
                         font.pixelSize: 12
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.maximumWidth: implicitWidth
+                        text: finding.modelData.next
+                        textFormat: Text.PlainText
+                        color: Theme.text3
+                        font.family: Theme.mono
+                        font.pixelSize: 12
+                        elide: Text.ElideRight
                     }
                     AppButton {
                         visible: !!view.actions && !!view.actions.ask
@@ -250,6 +267,7 @@ ColumnLayout {
                             x: 10
                             anchors.verticalCenter: parent.verticalCenter
                             text: modelData
+                            textFormat: Text.PlainText
                             color: Theme.text3
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
@@ -284,6 +302,7 @@ ColumnLayout {
                             y: 5
                             width: Math.min(400, implicitWidth)
                             text: modelData.text
+                            textFormat: Text.PlainText
                             color: view.toneColor(modelData.tone)
                             font.pixelSize: 12
                             wrapMode: Text.Wrap
@@ -301,6 +320,7 @@ ColumnLayout {
             topPadding: 5
             bottomPadding: 5
             text: view.card.table ? view.card.table.note : ""
+            textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 12
         }
@@ -337,6 +357,7 @@ ColumnLayout {
                         Text {
                             width: parent.width - 20
                             text: modelData.text
+                            textFormat: Text.PlainText
                             color: view.toneColor(modelData.tone)
                             font.family: Theme.mono
                             font.pixelSize: 12
@@ -344,6 +365,7 @@ ColumnLayout {
                         }
                         Text {
                             text: modelData.meta
+                            textFormat: Text.PlainText
                             color: Theme.text3
                             font.family: Theme.mono
                             font.pixelSize: 11
@@ -362,6 +384,7 @@ ColumnLayout {
         readonly property var code: view.card.code ?? { label: "", text: "" }
         Text {
             text: parent.code.label
+            textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 11
         }
@@ -402,6 +425,7 @@ ColumnLayout {
                 Text {
                     Layout.fillWidth: true
                     text: link.modelData.title
+                    textFormat: Text.PlainText
                     color: Theme.accentText
                     font.weight: Font.Medium
                     wrapMode: Text.Wrap
@@ -410,6 +434,7 @@ ColumnLayout {
                     visible: !!link.modelData.subtitle
                     Layout.fillWidth: true
                     text: link.modelData.subtitle
+                    textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
@@ -418,6 +443,7 @@ ColumnLayout {
                     visible: !!link.modelData.snippet
                     Layout.fillWidth: true
                     text: link.modelData.snippet
+                    textFormat: Text.PlainText
                     color: Theme.text3
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
