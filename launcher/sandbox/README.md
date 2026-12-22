@@ -205,8 +205,8 @@ srt's `dist/cli.js`. macOS is weaker than Linux, so use it for development only:
   hostname lookup can fail inside Seatbelt. The proxy ports, credentials and srt's `NO_PROXY`
   rules stay the same.
 - Seatbelt shows no status a process could read: before OpenCode starts, the helper checks that a
-  connection to another host, a Unix socket connection and a write outside the sandbox's folders
-  are refused.
+  connection to another host, a Unix socket connection, and reading and writing outside the
+  sandbox's folders are refused.
 
 No kernel module, `NET_ADMIN` capability or root access is needed.
 

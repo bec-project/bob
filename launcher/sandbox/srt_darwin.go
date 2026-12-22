@@ -37,9 +37,11 @@ func platformReadable(sandboxTools) []string {
 }
 
 // applyPlatformSettings lets OpenCode serve on a loopback port, the only way a server in srt's
-// macOS sandbox can be reached.
+// macOS sandbox can be reached. srt also lets every sandbox write to /tmp/claude, which bob's does
+// not need and other programs on the Mac may use.
 func applyPlatformSettings(settings *srtSettings, _ sandboxTools) {
 	settings.Network.AllowLocalBinding = true
+	settings.Filesystem.DenyWrite = append(settings.Filesystem.DenyWrite, "/tmp/claude", "/private/tmp/claude")
 }
 
 // thisMachineEndpoint is how OpenCode reaches a port of this machine: directly, on loopback,
