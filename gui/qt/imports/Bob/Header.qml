@@ -71,7 +71,7 @@ Rectangle {
                     onToggled: Prefs.thinking = checked
                     height: 30
                     tip: Chat.thinkingVariant === ""
-                        ? qsTr("This model has no no-thinking variant in OpenCode's configuration. Rebuild bob's image to add it.")
+                        ? qsTr("OpenCode's configuration has no variant of this model without thinking.")
                         : Prefs.thinking ? qsTr("The model reasons before answering. Switch off for faster, shorter answers.")
                         : qsTr("Thinking is off (variant “%1”).").arg(Chat.thinkingVariant)
                 }
@@ -106,7 +106,7 @@ Rectangle {
                     model: Chat.agentOptions
                     implicitHeight: 30
                     currentIndex: Chat.agentOptions.indexOf(Chat.activeAgent)
-                    tip: qsTr("Agent: build can change files, plan only reads")
+                    tip: qsTr("Agent for the next message")
                     onActivated: (index) => Chat.setAgent(Chat.agentOptions[index])
                 }
                 // chat tools

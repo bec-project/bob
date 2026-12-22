@@ -4,8 +4,8 @@ import Bob.Backend
 
 // A new chat: what bob can do, and a few prompts to start with.
 Item {
-    readonly property var suggestions: [qsTr("What can you do?"), qsTr("Summarise the files in the workspace"),
-                                        qsTr("Explain the project layout")]
+    readonly property var suggestions: [qsTr("What can you do?"),
+                                        qsTr("Which tools do you have, and what is each one for?")]
 
     ColumnLayout {
         anchors.centerIn: parent
@@ -22,7 +22,7 @@ Item {
             Layout.alignment: Qt.AlignHCenter
             Layout.fillWidth: true
             horizontalAlignment: Text.AlignHCenter
-            text: qsTr("The assistant runs in bob's sandbox, with its tools and MCP servers.")
+            text: qsTr("The assistant runs in bob's sandbox and works with the tools of its MCP servers.")
             color: Theme.text3
             wrapMode: Text.Wrap
         }
