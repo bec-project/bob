@@ -26,7 +26,9 @@ only, and Settings → Plugins has a switch for it ("BEC · bec_mcp").
     records* (`bec_log_range`) and, when the server runs with `--mode code`, *Show code*
     (`bec_code_traceback`). Servers without the analyser fall back to `bec_logs`.
   - *Queue and scans*: the queue every 5 s and the last scans. *Resume*, *Halt* and *Abort* appear
-    only when this server offers `bec_queue_control` (a DEV-mode server), and each asks first.
+    only when this server offers `bec_queue_control` (a DEV-mode server), and each asks first. BEC's
+    abort and halt stop whatever the primary queue runs when they arrive, so the question names the
+    scan and the app sends nothing once another one runs.
 - **Scan approvals**: when OpenCode asks before a BEC write tool runs, the app shows an approval
   card. OpenCode asks only where its permission rules say so, for example
   `"permission": {"*bec_run_scan": "ask"}`; the rules bob starts it with let every tool of the MCP
@@ -39,8 +41,8 @@ only, and Settings → Plugins has a switch for it ("BEC · bec_mcp").
 
 To try scans and queue controls without a beamline, run
 [`fake_bec_dev_mcp.py`](fake_bec_dev_mcp.py) and add it to bob.toml as a second server with
-`plugin = "bec"`: it answers `bec_run_scan` and `bec_queue_control` like a DEV-mode server and
-only prints what it was asked.
+`plugin = "bec"`: it answers `bec_run_scan` and `bec_queue_control` like a DEV-mode server, keeps
+a queue of the scans it was given, and only prints what it was asked.
 
 A server started with `--token-file` needs its token in the instance's settings (kept for the
 window's lifetime only).

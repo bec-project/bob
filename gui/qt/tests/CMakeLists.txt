@@ -28,5 +28,8 @@ qt_add_executable(tst_bec tst_bec.cpp ${bec_dir}/beccards.cpp ${bec_dir}/beccard
 target_include_directories(tst_bec PRIVATE ${bec_dir})
 target_compile_definitions(tst_bec PRIVATE BEC_FIXTURES="${bec_dir}/fixtures")
 target_link_libraries(tst_bec PRIVATE Qt6::Test Qt6::Qml)
+# the plugin's calls go to the McpServer that tst_plugins has a fake server for
+target_sources(tst_plugins PRIVATE ${bec_dir}/beccards.cpp ${bec_dir}/beccards.h ${bec_dir}/becserver.cpp ${bec_dir}/becserver.h)
+target_include_directories(tst_plugins PRIVATE ${bec_dir})
 add_test(NAME tst_bec COMMAND tst_bec)
 set_tests_properties(tst_bec PROPERTIES TIMEOUT 120)

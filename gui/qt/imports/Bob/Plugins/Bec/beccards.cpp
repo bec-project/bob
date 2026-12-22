@@ -1019,6 +1019,20 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
     return card;
 }
 
+QJsonObject stoppable(const QJsonObject &result)
+{
+    const QJsonObject data = object(result.value("data"));
+    const QJsonObject running = object(data.value("running"));
+    const QJsonObject first = object(array(object(object(data.value("queues")).value("primary")).value("items")).first());
+    const QString id = first.value("queue_id").toString();
+    if (id.isEmpty() || running.value("queue") != QLatin1String("primary"))
+        return {};
+    QString name = str(orElse(running.value("request"), "request"));
+    if (truthy(running.value("scan_number")))
+        name += " #" + str(running.value("scan_number"));
+    return {{"id", id}, {"name", name}};
+}
+
 QString queueControlNotice(const QString &action, const QJsonObject &result)
 {
     // the tool answers {error}, or like the other tools with {ok, summary}
@@ -1145,9 +1159,9 @@ QVariantMap BecCardsQml::scanResultCard(const QVariant &result, const QString &c
     return BecCards::scanResultCard(fromVariant(result).toObject(), callText).toVariantMap();
 }
 
-QString BecCardsQml::queueControlNotice(const QString &action, const QVariant &result) const
+QVariantMap BecCardsQml::stoppable(const QVariant &result) const
 {
-    return BecCards::queueControlNotice(action, fromVariant(result).toObject());
+    return BecCards::stoppable(fromVariant(result).toObject()).toVariantMap();
 }
 
 QVariant BecCardsQml::title(const QString &tool) const

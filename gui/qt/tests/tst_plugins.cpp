@@ -1,5 +1,7 @@
-// The plugins' side of the app: the MCP servers of the bob it holds, their versions and calls.
+// The plugins' side of the app: the MCP servers of the bob it holds, their versions and calls, and
+// the BEC plugin's queue control.
 
+#include "becserver.h"
 #include "bob.h"
 #include "chat.h"
 #include "fakebroker.h"
@@ -137,6 +139,52 @@ private slots:
         QVERIFY2(error.contains("another bec"), qPrintable(error));
         QCOMPARE(m_mcp->methods + other.methods, QStringList());
         QVERIFY(m_plugins->versions().isEmpty());
+    }
+
+    void stopsOnlyTheScanItIsMeantFor()
+    {
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.4.0"));
+        const auto running = [](const QString &id) {
+            const QJsonObject primary{{"items", QJsonArray{QJsonObject{{"queue_id", id}}}}};
+            return QJsonObject{{"summary", "s"}, {"data", QJsonObject{{"running", QJsonObject{{"queue", "primary"}}},
+                                                                      {"queues", QJsonObject{{"primary", primary}}}}}};
+        };
+        m_mcp->outputs = {{"bec_queue", running("first")}, {"bec_queue_control", {{"requested", true}}}};
+        QJSEngine engine;
+        BecServer bec;
+        QJSEngine::setObjectOwnership(&bec, QJSEngine::CppOwnership);
+        engine.globalObject().setProperty("bec", engine.newQObject(&bec));
+        bec.setServer(m_plugins->server(QStringLiteral("bec")));
+        const auto send = [&](const QString &action, const QString &scan) {
+            m_mcp->called.clear();
+            engine.evaluate(QStringLiteral("said = ''; bec.controlQueue('%1', %2, notice => said = notice)").arg(action, scan));
+        };
+        const auto said = [&] { return engine.globalObject().property("said").toString(); };
+
+        send("abort", "{id: 'first', name: 'line_scan #12'}");
+        QTRY_COMPARE(said(), QStringLiteral("Sent “abort” to the queue."));
+        QCOMPARE(m_mcp->called, QStringList({"bec_queue", "bec_queue_control"}));
+
+        // the next scan runs by the time the user has read what stops
+        m_mcp->outputs["bec_queue"] = running("second");
+        send("abort", "{id: 'first', name: 'line_scan #12'}");
+        QTRY_COMPARE(said(), QStringLiteral("“abort” was not sent: line_scan #12 no longer runs."));
+        QCOMPARE(m_mcp->called, QStringList("bec_queue"));
+
+        m_mcp->outputs["bec_queue"] = {{"summary", "BEC is unreachable."},
+                                       {"data", QJsonObject{{"findings", QJsonArray{QJsonObject{{"code", "bec_unreachable"}}}}}}};
+        send("halt", "{id: 'first', name: 'line_scan #12'}");
+        QTRY_COMPARE(said(), QStringLiteral("“halt” was not sent: BEC is unreachable."));
+        QCOMPARE(m_mcp->called, QStringList("bec_queue"));
+
+        // resuming stops nothing
+        send("resume", "{}");
+        QTRY_COMPARE(said(), QStringLiteral("Sent “resume” to the queue."));
+        QCOMPARE(m_mcp->called, QStringList("bec_queue_control"));
+
+        m_mcp->outputs.remove("bec_queue_control");
+        send("resume", "{}");
+        QTRY_COMPARE(said(), QStringLiteral("“resume” may not have reached the queue: no such device"));
     }
 
     void answersCallsUnderWayWhenTheTokenChanges()

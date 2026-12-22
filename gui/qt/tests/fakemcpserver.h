@@ -11,7 +11,7 @@
 
 // Speaks MCP's streamable HTTP just enough: sessions (which it can forget, and which take no request
 // before notifications/initialized), tools/list as an event stream, and tools/call with text,
-// structured or failed results, or a stream that never ends.
+// structured or failed results, a stream that never ends, or what a test gives it.
 class FakeMcpServer : public QObject
 {
 public:
@@ -28,6 +28,9 @@ public:
 
     int initializations = 0;
     QStringList methods;
+    // The tools called, and what they return, by name
+    QStringList called;
+    QHash<QString, QJsonObject> outputs;
     QString lastToken;
     bool forget = false;
     // What it says about itself in initialize
@@ -97,6 +100,7 @@ private:
                   "event: message\r\ndata: " + result({{"tools", QJsonArray{QJsonObject{{"name", "bec_ping"}}}}}) + "\r\n\r\n");
         } else if (method == "tools/call") {
             const QString tool = message.value("params").toObject().value("name").toString();
+            called << tool;
             if (tool == "trickle") {
                 // an event stream that keeps sending comments and never answers
                 client->write("HTTP/1.1 200 X\r\nContent-Type: text/event-stream\r\nConnection: close\r\n\r\n");
@@ -106,7 +110,9 @@ private:
                 return;
             }
             QJsonObject value;
-            if (tool == "text")
+            if (outputs.contains(tool))
+                value = {{"content", QJsonArray()}, {"structuredContent", outputs.value(tool)}};
+            else if (tool == "text")
                 value = {{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", "{\"summary\": \"ok\"}"}}}}};
             else if (tool == "structured")
                 value = {{"content", QJsonArray()}, {"structuredContent", QJsonObject{{"summary", "s"}}}};

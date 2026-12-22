@@ -440,6 +440,17 @@ private slots:
         QCOMPARE(card.value("lines").toArray().first().toObject().value("text").toString(), QString("/data/S00012_master.h5"));
     }
 
+    void namesWhatAnAbortWouldStop()
+    {
+        QCOMPARE(stoppable(parseToolResult(output("bec_queue_running"))), QJsonObject({{"id", "q-12"}, {"name", "line_scan #12"}}));
+        QCOMPARE(stoppable(parseToolResult(output("bec_queue"))), QJsonObject());
+        QCOMPARE(stoppable(parseToolResult(output("bec_unreachable"))), QJsonObject());
+        // BEC's control acts on the primary queue, whichever runs
+        QCOMPARE(stoppable(json(R"({"summary": "s", "data": {"running": {"queue": "alignment", "request": "mv"}, "queues": {
+            "primary": {"items": [{"status": "PENDING", "queue_id": "waiting"}]},
+            "alignment": {"items": [{"status": "RUNNING", "queue_id": "runs"}]}}}})")), QJsonObject());
+    }
+
     void saysWhetherTheQueueTookAControl()
     {
         QCOMPARE(queueControlNotice("abort", json(R"({"action": "abort", "requested": true, "queues": {}})")),

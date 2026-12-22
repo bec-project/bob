@@ -27,16 +27,15 @@ void BecServer::answer(const QJSValue &done, const QVariantList &arguments)
     callPlugin(done, values);
 }
 
-void BecServer::call(const QString &tool, const QVariantMap &arguments, const QJSValue &done)
+void BecServer::readResult(McpServer *server, const QString &tool, const QJsonObject &arguments, Result done)
 {
-    if (!m_server) {
-        answer(done, {QVariant(), tr("no BEC server")});
-        return;
-    }
-    QPointer<BecServer> self(this);
-    m_server->callTool(tool, QJsonObject::fromVariantMap(arguments), 0, [self, done](const QJsonValue &value, const QString &error) {
-        if (self)
-            self->answer(done, {value.toVariant(), error});
+    server->callTool(tool, arguments, 0, [tool, done](const QJsonValue &value, const QString &error) {
+        if (!error.isEmpty()) {
+            done({}, error);
+            return;
+        }
+        const QJsonObject result = BecCards::parseToolResult(value);
+        done(result, result.isEmpty() ? tr("%1 returned an unexpected result").arg(tool) : BecCards::unreachable(result));
     });
 }
 
@@ -47,17 +46,43 @@ void BecServer::callResult(const QString &tool, const QVariantMap &arguments, co
         return;
     }
     QPointer<BecServer> self(this);
-    m_server->callTool(tool, QJsonObject::fromVariantMap(arguments), 0, [self, tool, done](const QJsonValue &value, const QString &error) {
-        if (!self)
-            return;
-        if (!error.isEmpty()) {
-            self->answer(done, {QVariant(), error});
-            return;
-        }
-        const QJsonObject result = BecCards::parseToolResult(value);
-        const QString failed = result.isEmpty() ? tr("%1 returned an unexpected result").arg(tool) : BecCards::unreachable(result);
-        self->answer(done, {failed.isEmpty() ? result.toVariantMap() : QVariant(), failed});
+    readResult(m_server, tool, QJsonObject::fromVariantMap(arguments), [self, done](const QJsonObject &result, const QString &error) {
+        if (self)
+            self->answer(done, {error.isEmpty() ? result.toVariantMap() : QVariant(), error});
     });
+}
+
+void BecServer::controlQueue(const QString &action, const QVariantMap &scan, const QJSValue &done)
+{
+    if (!m_server) {
+        answer(done, {tr("no BEC server")});
+        return;
+    }
+    QPointer<BecServer> self(this);
+    const auto say = [self, done](const QString &notice) {
+        if (self)
+            self->answer(done, {notice});
+    };
+    const auto send = [server = m_server.data(), action, say] {
+        server->callTool(QStringLiteral("bec_queue_control"), {{QStringLiteral("action"), action}}, 0,
+                         [action, say](const QJsonValue &result, const QString &error) {
+                             say(error.isEmpty() ? BecCards::queueControlNotice(action, result.toObject())
+                                                 : tr("“%1” may not have reached the queue: %2").arg(action, error));
+                         });
+    };
+    if (scan.isEmpty()) {
+        send();
+        return;
+    }
+    readResult(m_server, QStringLiteral("bec_queue"), {{QStringLiteral("history"), 0}},
+               [action, scan, say, send](const QJsonObject &queue, const QString &error) {
+                   if (!error.isEmpty())
+                       say(tr("“%1” was not sent: %2").arg(action, error));
+                   else if (BecCards::stoppable(queue).value(QLatin1String("id")).toString() != scan.value(QStringLiteral("id")).toString())
+                       say(tr("“%1” was not sent: %2 no longer runs.").arg(action, scan.value(QStringLiteral("name")).toString()));
+                   else
+                       send();
+               });
 }
 
 void BecServer::tools(const QJSValue &done)

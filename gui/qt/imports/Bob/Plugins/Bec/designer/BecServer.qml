@@ -4,7 +4,7 @@ import QtQuick
 // panels show how they look without a server.
 QtObject {
     property var server
-    function call(tool, args, done) { done(undefined, "Design Studio has no MCP server") }
     function callResult(tool, args, done) { done(undefined, "Design Studio has no MCP server") }
+    function controlQueue(action, scan, done) { done("Design Studio has no MCP server") }
     function tools(done) { done({}, "Design Studio has no MCP server") }
 }

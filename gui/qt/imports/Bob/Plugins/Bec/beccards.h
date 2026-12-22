@@ -26,6 +26,9 @@ QString unreachable(const QJsonObject &result);
 QJsonObject buildCard(const QString &tool, const QJsonObject &answer);
 // The card after a scan submission through bec_run_scan.
 QJsonObject scanResultCard(const QJsonObject &result, const QString &callText);
+// What an abort or a halt would stop, by a bec_queue result: {id, name}, with a name such as
+// "line_scan #12". They act on the primary queue, so it is empty while nothing runs there.
+QJsonObject stoppable(const QJsonObject &result);
 // What bec_queue_control made of `action`: that it went to the queue, or why not.
 QString queueControlNotice(const QString &action, const QJsonObject &result);
 // What a tool is called, and what its row says while it runs; empty for a tool the cards do not know.
@@ -56,7 +59,7 @@ public:
     Q_INVOKABLE QVariant parseToolResult(const QVariant &output) const;
     Q_INVOKABLE QVariantMap buildCard(const QString &tool, const QVariant &answer) const;
     Q_INVOKABLE QVariantMap scanResultCard(const QVariant &result, const QString &callText) const;
-    Q_INVOKABLE QString queueControlNotice(const QString &action, const QVariant &result) const;
+    Q_INVOKABLE QVariantMap stoppable(const QVariant &result) const;
     // undefined for a tool the cards do not know
     Q_INVOKABLE QVariant title(const QString &tool) const;
     Q_INVOKABLE QVariant activity(const QString &tool) const;
