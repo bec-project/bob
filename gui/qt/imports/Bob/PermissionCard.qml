@@ -4,6 +4,7 @@ import QtQuick.Layouts
 import Bob.Backend
 
 // OpenCode asks before a shell command, an edit or a tool marked `ask`: allow once, always, or reject.
+// A new request leaves the keyboard where it is: an Enter meant for something else allows nothing.
 RequestCard {
     id: card
 
@@ -12,9 +13,6 @@ RequestCard {
     required property bool answering
     // the keys that allow this request once, on the oldest request only (see Requests.qml)
     property string shortcut: ""
-
-    // a new request takes the keyboard, so Enter allows it once
-    Component.onCompleted: allowOnce.forceActiveFocus(Qt.TabFocusReason)
 
     RowLayout {
         spacing: 8
@@ -71,11 +69,9 @@ RequestCard {
         Layout.topMargin: 4
         spacing: 8
         AppButton {
-            id: allowOnce
             text: qsTr("Allow once")
             variant: "primary"
             enabled: !card.answering
-            tip: card.shortcut
             onClicked: Chat.replyPermission(card.request.id, "once")
         }
         AppButton {
@@ -90,6 +86,14 @@ RequestCard {
             variant: "danger"
             enabled: !card.answering
             onClicked: Chat.replyPermission(card.request.id, "reject")
+        }
+        Text {
+            visible: card.shortcut !== ""
+            Layout.fillWidth: true
+            text: qsTr("%1 allows it once").arg(card.shortcut)
+            color: Theme.text3
+            font.pixelSize: 12
+            elide: Text.ElideRight
         }
     }
 }
