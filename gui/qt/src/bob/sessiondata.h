@@ -88,6 +88,8 @@ bool isIdle(const QJsonObject &status);
 bool changesLists(const QJsonObject &event);
 // The session whose messages an event changes; empty when it changes none.
 QString messageSession(const QJsonObject &event);
+// The session an event deletes; empty when it deletes none.
+QString deletedSession(const QJsonObject &event);
 
 // Gives messages just loaded the text their running parts had before: OpenCode sends that text in
 // deltas and stores it only when the part ends.

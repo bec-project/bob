@@ -3,6 +3,8 @@
 #include "eventstream.h"
 #include "turns.h"
 
+#include <algorithm>
+
 namespace {
 
 // How often the MCP servers' status is asked again while connected: it changes without an event
@@ -348,8 +350,18 @@ void ChatClient::onEvent(const QJsonObject &event)
         loadCaller(properties);
     if (type == QStringLiteral("session.idle"))
         resync(str(properties, "sessionID"));
-    if (type == QStringLiteral("session.deleted"))
-        emit sessionDeleted(str(obj(properties, "info"), "id"));
+    const QString deleted = deletedSession(event);
+    if (!deleted.isEmpty()) {
+        delete m_resync.take(deleted);
+        m_loading.remove(deleted);
+        emit sessionDeleted(deleted);
+    }
+}
+
+void ChatClient::forget(const QString &sessionID)
+{
+    onEvent({{QStringLiteral("type"), QStringLiteral("session.deleted")},
+             {QStringLiteral("properties"), QJsonObject{{QStringLiteral("info"), QJsonObject{{QStringLiteral("id"), sessionID}}}}}});
 }
 
 // ---------- loading a session ----------
@@ -364,7 +376,14 @@ void ChatClient::loadMessages(const QString &sessionID)
         const auto since = endLoad(load);
         if (!since)
             return;
+        if (std::any_of(since->cbegin(), since->cend(), [&](const QJsonObject &event) { return deletedSession(event) == sessionID; }))
+            return;
         m_loading.remove(sessionID);
+        // deleted while the event stream was down
+        if (error && error->status == 404) {
+            forget(sessionID);
+            return;
+        }
         if (error) {
             emit failed(*error);
         } else {
@@ -532,12 +551,8 @@ bool ChatClient::deleteSession(const QString &sessionID, Done done)
     if (!m_api)
         return false;
     m_api->deleteSession(sessionID, guarded([this, sessionID, done](const QJsonValue &, const std::optional<ApiError> &error) {
-        if (!error) {
-            m_data.sessions.remove(sessionID);
-            m_data.messages.remove(sessionID);
-            emit changed(sessionID, EventEffect::Sessions);
-            emit sessionDeleted(sessionID);
-        }
+        if (!error)
+            forget(sessionID);
         done(error);
     }));
     return true;

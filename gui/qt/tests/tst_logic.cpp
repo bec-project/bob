@@ -185,10 +185,12 @@ void TestLogic::dropsADeletedSession()
     data.messages.insert("ses_1", {user("msg_1", 1)});
     applyEvent(data, serverEvent("todo.updated", json(R"({"sessionID":"ses_1","todos":[{"content":"x","status":"pending"}]})")));
     QCOMPARE(data.todos["ses_1"].size(), 1);
+    applyEvent(data, serverEvent("permission.asked", json(R"({"id":"per_1","sessionID":"ses_1"})")));
     applyEvent(data, serverEvent("session.deleted", json(R"({"info":{"id":"ses_1"}})")));
     QVERIFY(data.sessions.isEmpty());
     QVERIFY(data.messages.isEmpty());
     QVERIFY(data.todos.isEmpty());
+    QVERIFY(data.permissions.isEmpty());
 }
 
 void TestLogic::findsTheChatASubAgentWorksFor()

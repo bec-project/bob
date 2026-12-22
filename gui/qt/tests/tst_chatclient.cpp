@@ -227,6 +227,42 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(shown(client), QStringLiteral("Hello world"), 5000);
     }
 
+    void forgetsAChatDeletedWhileItLoads()
+    {
+        FakeOpencode server;
+        server.delays[messagesRequest] = 300;
+        server.answers["DELETE /session/ses_1"] = QJsonObject();
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        QSignalSpy deleted(&client, &ChatClient::sessionDeleted);
+        QSignalSpy failed(&client, &ChatClient::failed);
+        client.loadMessages("ses_1");
+        client.deleteSession("ses_1", [](const std::optional<ApiError> &) {});
+        QTRY_COMPARE_WITH_TIMEOUT(deleted.count(), 1, 5000);
+        QVERIFY(!client.isLoading("ses_1"));
+        QTest::qWait(500);
+        QVERIFY(client.data().messages.isEmpty());
+        QCOMPARE(failed.count(), 0);
+    }
+
+    void forgetsAChatDeletedWhileTheStreamWasDown()
+    {
+        FakeOpencode server;
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        client.loadMessages("ses_1");
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoading("ses_1"), 5000);
+        QSignalSpy deleted(&client, &ChatClient::sessionDeleted);
+        QSignalSpy failed(&client, &ChatClient::failed);
+        server.answers["GET /session"] = QJsonArray();
+        server.failures[messagesRequest] = 404;
+        server.dropStreams();
+        QTRY_COMPARE_WITH_TIMEOUT(deleted.count(), 1, 5000);
+        QCOMPARE(deleted.first().at(0).toString(), QStringLiteral("ses_1"));
+        QVERIFY(client.data().messages.isEmpty());
+        QCOMPARE(failed.count(), 0);
+    }
+
     void doesNotRepeatTheEndOfAnAnswer()
     {
         FakeOpencode server;

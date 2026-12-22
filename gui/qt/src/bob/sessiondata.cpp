@@ -132,15 +132,17 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
         effect.areas = EventEffect::Sessions;
         effect.sessionID = str(info, "id");
     } else if (type == QStringLiteral("session.deleted")) {
-        const QString id = str(properties.value(QStringLiteral("info")).toObject(), "id");
+        const QString id = deletedSession(event);
         data.sessions.remove(id);
         data.parents.remove(id);
         data.messages.remove(id);
         data.status.remove(id);
         data.changes.remove(id);
         data.todos.remove(id);
+        data.errors.remove(id);
+        dropRequests(data, [&](const QString &asking) { return asking == id; });
         effect.areas = EventEffect::Sessions | EventEffect::Messages | EventEffect::Status | EventEffect::Changes
-            | EventEffect::Todos;
+            | EventEffect::Todos | EventEffect::Errors | EventEffect::Requests;
         effect.sessionID = id;
     } else if (type == QStringLiteral("session.status")) {
         effect.sessionID = str(properties, "sessionID");
@@ -282,6 +284,13 @@ QString messageSession(const QJsonObject &event)
             return id;
     }
     return str(properties, "sessionID");
+}
+
+QString deletedSession(const QJsonObject &event)
+{
+    if (str(event, "type") != QStringLiteral("session.deleted"))
+        return {};
+    return str(event.value(QStringLiteral("properties")).toObject().value(QStringLiteral("info")).toObject(), "id");
 }
 
 void keepStreamedText(QList<MessageEntry> &loaded, const QList<MessageEntry> &before)
