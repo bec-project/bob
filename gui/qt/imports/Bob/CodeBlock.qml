@@ -8,7 +8,7 @@ Rectangle {
     property string text
     property string language
 
-    implicitHeight: code.implicitHeight + 24
+    implicitHeight: code.y + code.implicitHeight + 12
     radius: Theme.radiusSmall
     color: Theme.surface2
     border.color: Theme.border
@@ -20,7 +20,8 @@ Rectangle {
     SelectableText {
         id: code
         x: 14
-        y: 12
+        // below the language's name
+        y: block.language !== "" ? 24 : 12
         width: parent.width - 28
         text: block.text
         wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
