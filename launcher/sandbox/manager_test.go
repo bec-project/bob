@@ -5,6 +5,7 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -159,6 +160,41 @@ exit 3
 	if exited, err := inspectHostMCPGroup(context.Background(), pid); err != nil || !exited {
 		syscall.Kill(-pid, syscall.SIGKILL)
 		t.Fatalf("a process outlived sandbox-runtime: %v", err)
+	}
+}
+
+func TestHomeServesOneBobAtATime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	other, err := lockHome(options.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	policy, err := prepareOpenCodePolicy(options.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(policy.directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := fmt.Sprintf("another bob uses it (process %d on ", os.Getpid())
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), owner) {
+		t.Fatalf("Start on a home in use = %v", err)
+	}
+	if after, err := os.Stat(policy.directory); err != nil || !os.SameFile(before, after) {
+		t.Fatalf("replaced the policy of a running sandbox: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "args")); err == nil {
+		t.Fatal("started sandbox-runtime on a home in use")
+	}
+	other.Close()
+	for range 2 { // A failed start must give the home back.
+		if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "fake srt") {
+			t.Fatalf("Start on a free home = %v", err)
+		}
 	}
 }
 

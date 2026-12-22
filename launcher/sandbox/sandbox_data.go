@@ -1,9 +1,13 @@
 package sandbox
 
 import (
+	"bytes"
+	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
+	"syscall"
 )
 
 // sandboxDataPaths are the only persistent directories exposed writable. The parent home is
@@ -39,6 +43,33 @@ func prepareSandboxData(home string) (string, error) {
 		}
 	}
 	return home, nil
+}
+
+// lockHome makes this bob the only one to use home for as long as the returned file stays open. A
+// second one, from another login or another machine that shares the folder, would replace the
+// policy the first sandbox reads and write to the same sessions.
+func lockHome(home string) (*os.File, error) {
+	path := filepath.Join(home, ".bob.lock")
+	lock, err := os.OpenFile(path, os.O_CREATE|os.O_RDWR|syscall.O_NOFOLLOW, 0o600)
+	if err != nil {
+		return nil, fmt.Errorf("lock sandbox.home: %w", err)
+	}
+	err = syscall.Flock(int(lock.Fd()), syscall.LOCK_EX|syscall.LOCK_NB)
+	if errors.Is(err, syscall.EWOULDBLOCK) {
+		owner, _ := io.ReadAll(io.LimitReader(lock, 256))
+		err = fmt.Errorf("another bob uses it (%s); stop that one first, or set another sandbox.home", bytes.TrimSpace(owner))
+	}
+	if err == nil {
+		host, _ := os.Hostname()
+		if err = lock.Truncate(0); err == nil {
+			_, err = fmt.Fprintf(lock, "process %d on %s\n", os.Getpid(), host)
+		}
+	}
+	if err != nil {
+		lock.Close()
+		return nil, fmt.Errorf("lock sandbox.home %s: %w", home, err)
+	}
+	return lock, nil
 }
 
 // Host MCP code stays on the host, outside all agent state. Resolve executables once, but

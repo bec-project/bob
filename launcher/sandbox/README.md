@@ -103,8 +103,8 @@ Startup and shutdown follow this sequence:
    path. This probe does not acquire a lease or start OpenCode.
 2. The client connects to `broker.sock` and sends a lease request. The first request starts
    `Manager.Start`; other clients wait for the same result.
-3. The manager starts configured host MCP processes, prepares the policy and incoming tunnel,
-   and launches srt. The sandbox helper launches OpenCode. The manager waits for authenticated
+3. The manager locks `sandbox.home`, starts configured host MCP processes, prepares the policy
+   and incoming tunnel, and launches srt. The sandbox helper launches OpenCode. The manager waits for authenticated
    readiness and verifies OpenCode's effective configuration and permissions.
 4. The broker replies with connection details. The client keeps the broker connection open as
    its lease and sends OpenCode requests through the returned HTTP endpoint.
@@ -165,7 +165,9 @@ owner. A lock file ensures one broker per user; a broker that finds the lock tak
 OpenCode's output goes to the broker's log as well.
 
 OpenCode's persistent storage is under `sandbox.home`, by default `$XDG_DATA_HOME/bob/home`,
-so every bob of a user keeps the same sessions.
+so every bob of a user keeps the same sessions. It serves one bob at a time: while one runs, a
+second one, from a login with another runtime directory or on another machine that shares the
+folder, does not start and says where the first one runs (from `.bob.lock` in `sandbox.home`).
 
 ## Runtime requirements
 

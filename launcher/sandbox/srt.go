@@ -132,6 +132,9 @@ func (m *Manager) startSandbox(parent context.Context, options resolvedOptions) 
 			}
 		}
 	}()
+	if m.homeLock, err = lockHome(options.Home); err != nil {
+		return connection, err
+	}
 	if err := m.startHostMCPs(ctx, options.MCPServers); err != nil {
 		return connection, err
 	}
