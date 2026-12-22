@@ -88,11 +88,32 @@ func loadConfig(path string) (sandbox.Options, error) {
 		return input, errors.New("provider.base_url is a placeholder; replace it with your actual provider or gateway API URL")
 	}
 
-	// Resolve paths beside the config so it works from any launching directory.
-	if input.Home != "" && !filepath.IsAbs(input.Home) {
-		input.Home = filepath.Join(filepath.Dir(path), input.Home)
+	for _, setting := range []*string{&input.Home, &input.SandboxRuntime, &input.OpenCode} {
+		if setting == &input.OpenCode && !strings.ContainsRune(input.OpenCode, filepath.Separator) {
+			continue // a bare name is looked up on PATH
+		}
+		if *setting, err = resolvePath(path, *setting); err != nil {
+			return input, err
+		}
 	}
 	return input, nil
+}
+
+// resolvePath is a path that the config names: relative ones count from the config's directory, so
+// it works from any launching directory, or from the user's home directory when they start with ~/.
+func resolvePath(config, path string) (string, error) {
+	if path == "" || filepath.IsAbs(path) {
+		return path, nil
+	}
+	directory := filepath.Dir(config)
+	if rest, ok := strings.CutPrefix(path, "~/"); ok {
+		home, err := os.UserHomeDir()
+		if err != nil {
+			return "", err
+		}
+		directory, path = home, rest
+	}
+	return filepath.Join(directory, path), nil
 }
 
 // isExampleHost reports whether host is a name reserved for documentation (RFC 2606), such as the

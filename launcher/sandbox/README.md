@@ -26,7 +26,8 @@ bob-manager rejects any setting it does not know and names it.
   its own executable, as the RPM installs it), else `opencode` on the PATH. `sandbox.runtime` is
   sandbox-runtime's `dist/cli.js`, by default the copy installed with bob-manager. `sandbox.home`
   is the private storage root for sessions, cache, state and generated policy; it defaults to `$XDG_DATA_HOME/bob/home` (or
-  `~/.local/share/bob/home`), and a relative path resolves beside the config. Keep it on a local
+  `~/.local/share/bob/home`). Relative paths in these three count from the config's folder, and a
+  leading `~/` is the user's home directory. Keep `sandbox.home` on a local
   filesystem with mode 0700, not NFS: sessions live in SQLite. Its path may be at most 61 bytes long
   (57 on macOS), since sandbox-runtime makes Unix sockets in `.cache/tmp` under it; bob-manager
   refuses a longer one.

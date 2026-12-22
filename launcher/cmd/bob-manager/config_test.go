@@ -57,6 +57,33 @@ url = "http://127.0.0.1:19000/mcp"
 	}
 }
 
+func TestConfigPathsResolveBesideIt(t *testing.T) {
+	t.Setenv("HOME", "/home/user")
+	for value, want := range map[string]string{
+		"":                "",
+		"/opt/bob/file":   "/opt/bob/file",
+		"bob/file":        "CONFIG/bob/file",
+		"./file":          "CONFIG/file",
+		"file":            "CONFIG/file",
+		"~/bob/file":      "/home/user/bob/file",
+		"~other/bob/file": "CONFIG/~other/bob/file",
+	} {
+		path := writeConfig(t, "[sandbox]\nhome = \""+value+"\"\nruntime = \""+value+"\"\nopencode = \""+value+"\"\n[provider]\nbase_url = \"http://example.invalid/v1\"")
+		input, err := loadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = strings.Replace(want, "CONFIG", filepath.Dir(path), 1)
+		openCode := want
+		if !strings.Contains(value, "/") {
+			openCode = value // looked up on PATH
+		}
+		if input.Home != want || input.SandboxRuntime != want || input.OpenCode != openCode {
+			t.Errorf("%q resolves to home %q, runtime %q and opencode %q; want %q and %q", value, input.Home, input.SandboxRuntime, input.OpenCode, want, openCode)
+		}
+	}
+}
+
 func TestOptionsDefaults(t *testing.T) {
 	path := writeConfig(t, `[provider]
 base_url = "http://example.invalid/v1"`)
