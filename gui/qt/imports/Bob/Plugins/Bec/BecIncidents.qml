@@ -67,12 +67,12 @@ ColumnLayout {
                         visible: incident.info.count > 1
                         text: "×" + incident.info.count
                     }
-                    Text {
-                        text: incident.info.when
-                        textFormat: Text.PlainText
-                        color: Theme.text3
-                        font.pixelSize: 12
-                    }
+                }
+                Text {
+                    text: incident.info.when
+                    textFormat: Text.PlainText
+                    color: Theme.text3
+                    font.pixelSize: 12
                 }
                 Text {
                     Layout.fillWidth: true

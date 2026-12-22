@@ -97,12 +97,12 @@ Item {
                 }
             }
             Text {
-                visible: !!panel.tools && !panel.control
-                text: qsTr("Read-only: this server offers no queue control.")
+                Layout.fillWidth: true
+                text: panel.tools && !panel.control ? qsTr("Read-only: this server offers no queue control.") : ""
                 color: Theme.text3
                 font.pixelSize: 12
+                wrapMode: Text.Wrap
             }
-            Item { Layout.fillWidth: true }
             IconButton {
                 iconName: "refresh"
                 iconSize: 14
@@ -186,7 +186,8 @@ Item {
     Component {
         id: historyCard
         BecCard {
-            card: panel.history
+            // the last ten are all it asks for, so that there are more needs no badge
+            card: Object.assign({}, panel.history, { badges: [] })
             compact: true
         }
     }

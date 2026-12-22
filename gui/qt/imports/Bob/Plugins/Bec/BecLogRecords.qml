@@ -41,10 +41,13 @@ ColumnLayout {
                     tone: record.info.tone === "neutral" ? "" : record.info.tone
                 }
                 Text {
+                    Layout.fillWidth: true
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
                     text: record.info.service
                     textFormat: Text.PlainText
                     color: Theme.text2
                     font.pixelSize: 12
+                    elide: Text.ElideRight
                 }
                 AppButton {
                     visible: !!record.info.traceback && record.info.id !== undefined && !!view.actions

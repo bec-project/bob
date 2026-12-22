@@ -79,6 +79,7 @@ ColumnLayout {
                     text: gauge.info.label ?? ""
                     textFormat: Text.PlainText
                     color: Theme.text3
+                    elide: Text.ElideRight
                 }
                 Text {
                     text: gauge.info.age ?? ""
@@ -186,16 +187,19 @@ ColumnLayout {
                 RowLayout {
                     visible: finding.info.next !== ""
                     spacing: 6
+                    // both beside the button's own line
                     Text {
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignTop
+                        topPadding: ask.visible ? 6 : 0
                         text: qsTr("Next:")
                         color: Theme.text3
                         font.pixelSize: 12
                     }
                     Text {
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignTop
                         Layout.fillWidth: true
-                        Layout.maximumWidth: implicitWidth
+                        Layout.maximumWidth: Math.ceil(implicitWidth)
+                        topPadding: ask.visible ? 6 : 0
                         text: finding.info.next
                         textFormat: Text.PlainText
                         color: Theme.text3
@@ -204,8 +208,9 @@ ColumnLayout {
                         wrapMode: Text.WrapAtWordBoundaryOrAnywhere
                     }
                     AppButton {
+                        id: ask
                         visible: !!view.actions && !!view.actions.ask
-                        Layout.alignment: Qt.AlignBaseline
+                        Layout.alignment: Qt.AlignTop
                         text: qsTr("Ask")
                         small: true
                         variant: "ghost"
@@ -235,7 +240,7 @@ ColumnLayout {
         exceptions: view.card.exceptions ?? []
     }
 
-    // a table: its columns shrink and wrap to fit the card, and it scrolls sideways when they cannot
+    // a table: its cells wrap to fit the card; one that is too wide even so scrolls sideways
     Rectangle {
         visible: !!view.card.table && view.card.table.rows.length > 0
         Layout.fillWidth: true
@@ -250,7 +255,7 @@ ColumnLayout {
             y: 1
             width: parent.width - 2
             height: Math.min(340, table.implicitHeight)
-            contentWidth: Math.max(width, table.Layout.minimumWidth)
+            contentWidth: table.Layout.minimumWidth > width ? table.implicitWidth : width
             contentHeight: table.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.horizontal: ScrollBar {}
@@ -293,7 +298,6 @@ ColumnLayout {
                         Layout.fillWidth: true
                         Layout.fillHeight: true
                         Layout.minimumWidth: Math.min(130, implicitWidth)
-                        Layout.maximumWidth: 420
                         implicitWidth: Math.min(420, cellText.implicitWidth + 20)
                         implicitHeight: cellText.implicitHeight + 10
                         color: "transparent"
@@ -370,11 +374,13 @@ ColumnLayout {
                             wrapMode: Text.WrapAnywhere
                         }
                         Text {
+                            width: parent.width - 20
                             text: line.meta
                             textFormat: Text.PlainText
                             color: Theme.text3
                             font.family: Theme.mono
                             font.pixelSize: 11
+                            wrapMode: Text.Wrap
                         }
                     }
                 }
@@ -389,10 +395,12 @@ ColumnLayout {
         spacing: 4
         readonly property var code: view.card.code ?? { label: "", text: "" }
         Text {
+            Layout.fillWidth: true
             text: parent.code.label
             textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 11
+            wrapMode: Text.WrapAnywhere
         }
         Item {
             Layout.fillWidth: true
