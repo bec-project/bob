@@ -159,6 +159,8 @@ public:
     Q_INVOKABLE void setAgent(const QString &name);
     // Opens or closes a row of a thread (a tool call, the thinking, a summary).
     Q_INVOKABLE void setExpanded(const QString &key, bool expanded);
+    // Asks again for the messages of a chat or a sub-agent that did not arrive.
+    Q_INVOKABLE void loadAgain(const QString &sessionID);
     // A sub-agent's steps, loaded on demand and kept live by the event stream.
     Q_INVOKABLE ThreadModel *stepsModel(const QString &sessionID);
     Q_INVOKABLE void copyChat();

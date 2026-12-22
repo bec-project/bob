@@ -98,6 +98,7 @@ QtObject {
     function setModel(key) { activeModel = key }
     function setAgent(name) { activeAgent = name }
     function setExpanded(key, expanded) {}
+    function loadAgain(sessionId) {}
     function stepsModel(sessionId) { return [] }
     function copyChat() {}
     function exportChat() {}

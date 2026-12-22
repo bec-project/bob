@@ -25,6 +25,7 @@ Item {
             switch (row.kind) {
             case "loading":
             case "working": return working
+            case "missing": return missing
             case "empty": return empty
             case "note": return note
             case "undo": return undo
@@ -56,6 +57,28 @@ Item {
                 textFormat: Text.PlainText
                 color: Theme.text3
                 font.pixelSize: 13
+            }
+        }
+    }
+    Component {
+        id: missing
+        RowLayout {
+            spacing: 10
+            Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
+                text: row.item.text
+                color: Theme.text2
+                font.pixelSize: 13
+                wrapMode: Text.Wrap
+            }
+            AppButton {
+                text: qsTr("Load again")
+                small: true
+                onClicked: Chat.loadAgain(row.item.session)
+            }
+            Item {
+                Layout.fillWidth: true
             }
         }
     }

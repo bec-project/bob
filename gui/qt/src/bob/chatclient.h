@@ -47,6 +47,9 @@ public:
     QString streamDetail() const { return m_streamDetail; }
     const SessionData &data() const { return m_data; }
     bool isLoading(const QString &sessionID) const { return m_loading.contains(sessionID); }
+    // Its messages did not arrive. They are asked for again with its next prompt, at the end of its
+    // answer and when the event stream reconnects.
+    bool isMissing(const QString &sessionID) const;
     const QJsonArray &providers() const { return m_providers; }
     ModelRef defaultModel() const { return m_defaultModel; }
     const QJsonArray &agents() const { return m_agents; }
@@ -59,6 +62,8 @@ public:
     // The session whose todos and workspace changes are kept loaded: the one on screen.
     void setFocus(const QString &sessionID) { m_focus = sessionID; }
     void loadMessages(const QString &sessionID);
+    // Loads its messages, unless they are there or on their way.
+    void needMessages(const QString &sessionID);
     // Its todos and changes.
     void loadExtras(const QString &sessionID);
 
@@ -122,8 +127,6 @@ private:
     std::optional<QList<QJsonObject>> endLoad(const Load &load);
     // What the event of a deleted session does, for one the server no longer has.
     void forget(const QString &sessionID);
-    // Loads the messages of a session that asks for permission, which hold the call it asks for.
-    void loadCaller(const QJsonObject &request);
     void loadChanges(const QString &sessionID);
     void resync(const QString &sessionID);
     // Asks one status at a time: OpenCode may take long to answer, and a client has few connections
@@ -148,6 +151,8 @@ private:
     std::shared_ptr<EventLog> m_log = std::make_shared<EventLog>();
 
     SessionData m_data;
+    // The sessions whose messages were asked for, and those whose answer is on its way
+    QSet<QString> m_followed;
     QSet<QString> m_loading;
     QString m_focus;
     QJsonArray m_providers;

@@ -370,6 +370,7 @@ ThreadModel::Input Chat::threadInput(const QString &sessionID) const
     auto entries = m_client->data().messages.constFind(sessionID);
     input.entries = sessionID.isEmpty() || entries == m_client->data().messages.cend() ? nullptr : &entries.value();
     input.loading = m_client->isLoading(sessionID);
+    input.missing = m_client->isMissing(sessionID) ? sessionID : QString();
     input.busy = isBusy(sessionID);
     for (const QJsonObject &request : m_client->data().permissions) {
         if (str(request, "sessionID") == sessionID)
@@ -574,10 +575,8 @@ void Chat::onOpened()
     setPhase(QStringLiteral("ready"));
     emit modelsChanged();
     emit mcpChanged();
-    if (!m_currentId.isEmpty()) {
-        m_client->loadMessages(m_currentId);
-        m_client->loadExtras(m_currentId);
-    }
+    m_client->needMessages(m_currentId);
+    m_client->loadExtras(m_currentId);
     if (!m_joinNotice.isEmpty()) {
         m_notice = {{QStringLiteral("text"), m_joinNotice}, {QStringLiteral("tone"), QStringLiteral("info")}};
         m_joinNotice.clear();
@@ -635,10 +634,8 @@ void Chat::selectSession(const QString &id)
 {
     setCurrent(id);
     dismissNotice();
-    if (!id.isEmpty() && !m_client->data().messages.contains(id))
-        m_client->loadMessages(id);
-    if (!id.isEmpty())
-        m_client->loadExtras(id);
+    m_client->needMessages(id);
+    m_client->loadExtras(id);
 }
 
 void Chat::setDraft(const QString &text)
@@ -862,17 +859,21 @@ void Chat::setExpanded(const QString &key, bool expanded)
     touch(Thread | Children);
 }
 
+void Chat::loadAgain(const QString &sessionID)
+{
+    m_client->needMessages(sessionID);
+}
+
 ThreadModel *Chat::stepsModel(const QString &sessionID)
 {
     if (sessionID.isEmpty())
         return nullptr;
+    m_client->needMessages(sessionID);
     ThreadModel *model = m_children.value(sessionID);
     if (!model) {
         model = new ThreadModel(true, this);
         QJSEngine::setObjectOwnership(model, QJSEngine::CppOwnership);
         m_children.insert(sessionID, model);
-        if (!m_client->data().messages.contains(sessionID) && !m_client->isLoading(sessionID))
-            m_client->loadMessages(sessionID);
         model->update(threadInput(sessionID));
         touch(Current);
     }

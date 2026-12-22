@@ -35,6 +35,8 @@ public:
     {
         const QList<MessageEntry> *entries = nullptr;
         bool loading = false;
+        // The session, when its messages did not arrive
+        QString missing;
         bool busy = false;
         // The session's pending permission requests
         QList<QJsonObject> permissions;

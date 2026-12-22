@@ -144,7 +144,11 @@ QList<ThreadModel::Row> ThreadModel::build(const Input &input)
 {
     QList<Row> rows;
     if (!input.entries) {
-        if (input.loading || m_steps) {
+        if (!input.missing.isEmpty()) {
+            const QString text = m_steps ? QStringLiteral("The sub-agent's work did not load.") : QStringLiteral("This chat did not load.");
+            rows << row(QStringLiteral("missing"), QStringLiteral("missing"),
+                        {{QStringLiteral("text"), text}, {QStringLiteral("session"), input.missing}});
+        } else if (input.loading || m_steps) {
             const QString text = m_steps ? QStringLiteral("Loading the sub-agent's work…") : QStringLiteral("Loading the chat…");
             rows << row(QStringLiteral("loading"), QStringLiteral("loading"), {{QStringLiteral("text"), text}});
         } else {

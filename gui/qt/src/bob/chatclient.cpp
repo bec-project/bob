@@ -95,6 +95,7 @@ void ChatClient::stop()
     m_api = nullptr;
     m_ready = false;
     m_log = std::make_shared<EventLog>();
+    m_followed.clear();
     m_loading.clear();
     m_mcpTimer.stop();
     m_mcpAsked = false;
@@ -210,8 +211,8 @@ void ChatClient::followEvents()
         });
         if (!reconnected)
             return;
-        const QStringList loaded = m_data.messages.keys();
-        for (const QString &id : m_loading + QSet<QString>(loaded.begin(), loaded.end()))
+        const QSet<QString> followed = m_followed;
+        for (const QString &id : followed)
             loadMessages(id);
         loadExtras(m_focus);
         refreshMcp();
@@ -292,8 +293,9 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
             if (changesLists(event))
                 applyEvent(m_data, event);
         }
+        // the messages of a session that asks for permission hold the call it asks for
         for (const QJsonObject &request : std::as_const(m_data.permissions))
-            loadCaller(request);
+            needMessages(str(request, "sessionID"));
         emit changed(QString(), EventEffect::Sessions | EventEffect::Status | EventEffect::Requests);
         done(results->sessions.has_value(), results->error);
     };
@@ -347,12 +349,13 @@ void ChatClient::onEvent(const QJsonObject &event)
         emit changed(effect.sessionID, effect.areas);
     const QJsonObject properties = event.value(QStringLiteral("properties")).toObject();
     if (type == QStringLiteral("permission.asked"))
-        loadCaller(properties);
+        needMessages(str(properties, "sessionID"));
     if (type == QStringLiteral("session.idle"))
         resync(str(properties, "sessionID"));
     const QString deleted = deletedSession(event);
     if (!deleted.isEmpty()) {
         delete m_resync.take(deleted);
+        m_followed.remove(deleted);
         m_loading.remove(deleted);
         emit sessionDeleted(deleted);
     }
@@ -366,10 +369,22 @@ void ChatClient::forget(const QString &sessionID)
 
 // ---------- loading a session ----------
 
+bool ChatClient::isMissing(const QString &sessionID) const
+{
+    return m_followed.contains(sessionID) && !isLoading(sessionID) && !m_data.messages.contains(sessionID);
+}
+
+void ChatClient::needMessages(const QString &sessionID)
+{
+    if (!m_data.messages.contains(sessionID) && !isLoading(sessionID))
+        loadMessages(sessionID);
+}
+
 void ChatClient::loadMessages(const QString &sessionID)
 {
     if (!m_api || sessionID.isEmpty())
         return;
+    m_followed.insert(sessionID);
     m_loading.insert(sessionID);
     emit changed(sessionID, EventEffect::Messages);
     m_api->messages(sessionID, guarded([this, sessionID, load = beginLoad()](const QJsonValue &value, const std::optional<ApiError> &error) {
@@ -400,13 +415,6 @@ void ChatClient::loadMessages(const QString &sessionID)
         // a pending request shows its tool call, which these messages may hold
         emit changed(sessionID, EventEffect::Messages | EventEffect::Requests);
     }));
-}
-
-void ChatClient::loadCaller(const QJsonObject &request)
-{
-    const QString sessionID = str(request, "sessionID");
-    if (!m_data.messages.contains(sessionID) && !isLoading(sessionID))
-        loadMessages(sessionID);
 }
 
 // The session-wide diff stays empty in OpenCode 1.18, so changes are asked per prompt, and only for
@@ -481,7 +489,7 @@ void ChatClient::resync(const QString &sessionID)
         timer->setSingleShot(true);
         timer->setInterval(300);
         connect(timer, &QTimer::timeout, this, [this, sessionID] {
-            if (m_data.messages.contains(sessionID))
+            if (m_followed.contains(sessionID))
                 loadMessages(sessionID);
             if (sessionID == m_focus)
                 loadExtras(sessionID);
@@ -506,6 +514,7 @@ bool ChatClient::createSession(Created done)
         const QString id = str(session, "id");
         m_data.sessions.insert(id, session);
         m_data.messages.insert(id, {});
+        m_followed.insert(id);
         emit changed(id, EventEffect::Sessions | EventEffect::Messages);
         done(id, std::nullopt);
     }));
@@ -519,6 +528,7 @@ bool ChatClient::prompt(const QString &sessionID, const QString &text, const Mod
         return false;
     m_data.errors.remove(sessionID);
     emit changed(sessionID, EventEffect::Errors);
+    needMessages(sessionID);
     m_api->prompt(sessionID, text, model, agent, variant,
                   guarded([done](const QJsonValue &, const std::optional<ApiError> &error) { done(error); }));
     return true;

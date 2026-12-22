@@ -227,6 +227,36 @@ private slots:
         QTRY_COMPARE_WITH_TIMEOUT(shown(client), QStringLiteral("Hello world"), 5000);
     }
 
+    void loadsAChatAgainThatDidNotArrive()
+    {
+        FakeOpencode server;
+        server.failures[messagesRequest] = 500;
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        auto fails = [&] {
+            const qsizetype asked = server.requests.count(messagesRequest);
+            QTRY_VERIFY_WITH_TIMEOUT(client.isMissing("ses_1") && server.requests.count(messagesRequest) > asked, 5000);
+        };
+        client.loadMessages("ses_1");
+        QVERIFY(!client.isMissing("ses_1"));
+        fails();
+        client.prompt("ses_1", "hello", {}, {}, {}, [](const std::optional<ApiError> &) {});
+        fails();
+        server.push("session.idle", {{"sessionID", "ses_1"}});
+        fails();
+        server.dropStreams();
+        fails();
+
+        server.failures.clear();
+        client.needMessages("ses_1");
+        QTRY_COMPARE_WITH_TIMEOUT(client.data().messages.value("ses_1").size(), 1, 5000);
+        QVERIFY(!client.isMissing("ses_1"));
+        const qsizetype asked = server.requests.count(messagesRequest);
+        client.needMessages("ses_1");
+        QTest::qWait(100);
+        QCOMPARE(server.requests.count(messagesRequest), asked);
+    }
+
     void forgetsAChatDeletedWhileItLoads()
     {
         FakeOpencode server;

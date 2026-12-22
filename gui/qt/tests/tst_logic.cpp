@@ -676,6 +676,13 @@ void TestLogic::showsAnEmptyChatAndASubAgentsSteps()
     QCOMPARE(kinds(steps), QStringList{"loading"});
     QList<MessageEntry> entries = {user("msg_1", 1)};
     ThreadModel::Input input;
+    input.missing = "ses_1";
+    for (ThreadModel *model : {&thread, &steps}) {
+        model->update(input);
+        QCOMPARE(kinds(*model), QStringList{"missing"});
+        QCOMPARE(model->rows().first().item["session"].toString(), QStringLiteral("ses_1"));
+    }
+    input.missing.clear();
     input.entries = &entries;
     steps.update(input);
     QCOMPARE(kinds(steps), QStringList{"note"});
