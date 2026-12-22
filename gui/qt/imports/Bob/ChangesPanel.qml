@@ -10,6 +10,9 @@ Rectangle {
     // the width the user gave it, up to `maximum`
     readonly property int size: splitter.size
     property alias maximum: splitter.maximum
+    readonly property var changes: Chat.changes
+    // the diffs the user opened: "message/file"
+    property var opened: ({})
 
     width: size
     color: Theme.surface
@@ -58,7 +61,7 @@ Rectangle {
         }
 
         Text {
-            visible: Chat.currentId === "" || Chat.changes.length === 0
+            visible: panel.changes.length === 0
             Layout.fillWidth: true
             Layout.margins: 14
             Layout.topMargin: 18
@@ -70,18 +73,18 @@ Rectangle {
         }
 
         Text {
-            visible: Chat.changes.length > 0
+            visible: panel.changes.length > 0
             Layout.fillWidth: true
             leftPadding: 12
             topPadding: 8
             bottomPadding: 8
             text: qsTr("%1 %2 changed by %3 %4").arg(Chat.changedFiles).arg(Chat.changedFiles === 1 ? qsTr("file") : qsTr("files"))
-                .arg(Chat.changes.length).arg(Chat.changes.length === 1 ? qsTr("message") : qsTr("messages"))
+                .arg(panel.changes.length).arg(panel.changes.length === 1 ? qsTr("message") : qsTr("messages"))
             color: Theme.text2
             font.pixelSize: 12
         }
         Rectangle {
-            visible: Chat.changes.length > 0
+            visible: panel.changes.length > 0
             Layout.fillWidth: true
             Layout.preferredHeight: 1
             color: Theme.border
@@ -89,19 +92,23 @@ Rectangle {
 
         ListView {
             id: list
-            visible: Chat.changes.length > 0
+            visible: panel.changes.length > 0
             Layout.fillWidth: true
             Layout.fillHeight: true
             clip: true
-            model: Chat.changes
+            // a count keeps the list's place when the changes are loaded again
+            model: panel.changes.length
+            keyNavigationEnabled: false
+            currentIndex: -1
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
             delegate: ColumnLayout {
                 id: change
-                required property var modelData
+                required property int index
+                readonly property var entry: panel.changes[index] ?? { files: [] }
                 width: list.width
                 spacing: 0
-                opacity: modelData.undone ? 0.5 : 1
+                opacity: entry.undone ? 0.5 : 1
 
                 RowLayout {
                     Layout.fillWidth: true
@@ -112,7 +119,7 @@ Rectangle {
                     spacing: 8
                     Text {
                         Layout.fillWidth: true
-                        text: change.modelData.prompt || qsTr("(no text)")
+                        text: change.entry.prompt || qsTr("(no text)")
                         textFormat: Text.PlainText
                         color: Theme.text
                         font.pixelSize: 13
@@ -122,30 +129,31 @@ Rectangle {
                         HoverHandler {
                             id: promptHover
                         }
-                        ToolTip.visible: promptHover.hovered && !!change.modelData.prompt
-                        ToolTip.text: change.modelData.prompt ?? ""
+                        ToolTip.visible: promptHover.hovered && !!change.entry.prompt
+                        ToolTip.text: change.entry.prompt ?? ""
                         ToolTip.delay: 800
                     }
                     Chip {
-                        visible: change.modelData.undone
+                        visible: !!change.entry.undone
                         text: qsTr("undone")
                     }
                     AppButton {
-                        visible: !change.modelData.undone
+                        visible: !change.entry.undone
                         text: qsTr("Undo")
                         iconName: "undo"
                         small: true
                         enabled: !Chat.busy
                         tip: qsTr("Undo this message and everything after it, including these file changes")
-                        onClicked: Chat.revert(change.modelData.messageID)
+                        onClicked: Chat.revert(change.entry.messageID)
                     }
                 }
                 Repeater {
-                    model: change.modelData.files
+                    model: change.entry.files.length
                     delegate: FileDiff {
-                        required property var modelData
+                        required property int index
                         Layout.fillWidth: true
-                        diff: modelData
+                        diff: change.entry.files[index] ?? {}
+                        key: change.entry.messageID + "/" + diff.file
                     }
                 }
             }
@@ -168,7 +176,8 @@ Rectangle {
     component FileDiff: ColumnLayout {
         id: fileDiff
         property var diff
-        property bool open: false
+        property string key
+        readonly property bool open: !!panel.opened[key]
         spacing: 0
 
         BaseButton {
@@ -178,7 +187,7 @@ Rectangle {
             horizontalPadding: 12
             enabled: !!fileDiff.diff.patch
             text: fileDiff.diff.file ?? qsTr("(unnamed)")
-            onClicked: fileDiff.open = !fileDiff.open
+            onClicked: panel.opened = Object.assign({}, panel.opened, { [fileDiff.key]: !fileDiff.open })
             HoverHandler {
                 cursorShape: head.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
             }
