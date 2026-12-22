@@ -84,7 +84,8 @@ Item {
             ToolTip.delay: 800
         }
         Text {
-            visible: !hover.hovered
+            // under the buttons while they show
+            opacity: hover.hovered ? 0 : 1
             text: {
                 Clock.now
                 return Desktop.relativeTime(row.updated)
