@@ -199,11 +199,15 @@ func (m *Manager) startSandbox(parent context.Context, options resolvedOptions) 
 	sandbox.cmd.Stdout = io.MultiWriter(os.Stderr, sandbox.output)
 	sandbox.cmd.Stderr = sandbox.cmd.Stdout
 	sandbox.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	// OpenCode has srt's output open too: without a limit, Wait would not return while it runs.
+	sandbox.cmd.WaitDelay = time.Second
 	if err := sandbox.cmd.Start(); err != nil {
 		return connection, fmt.Errorf("start sandbox-runtime: %w", err)
 	}
 	go func() {
 		sandbox.err = sandbox.cmd.Wait()
+		// If srt was killed, nothing else ends OpenCode on macOS, or srt's bridges on Linux.
+		syscall.Kill(-sandbox.cmd.Process.Pid, syscall.SIGKILL)
 		close(sandbox.done)
 	}()
 	return m.finishStart(ctx, parent, options, sandbox, listener.Addr().(*net.TCPAddr).Port)

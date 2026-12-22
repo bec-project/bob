@@ -142,7 +142,7 @@ the lease too. The broker starts bob for the first client and, once the last lea
 for `--linger` (default 90 s, so reopening a GUI keeps bob), stops it the usual way and exits.
 A broker that no client joins exits without starting bob. While bob runs, the broker checks every
 5 seconds that its sandbox and its host MCP servers still run. Once the sandbox exited (OpenCode
-quit or was killed) or a host MCP server exited, the broker closes every lease, cleans up and
+or srt quit or was killed) or a host MCP server exited, the broker closes every lease, cleans up and
 exits; every client that holds bob first gets `{"stopped": "<why>"}`, so it learns that bob
 stopped and the next one starts a new bob. Clients that only use a running bob, such as
 background services, should connect to the socket and not start a broker.

@@ -9,7 +9,9 @@ import (
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -126,6 +128,37 @@ func TestStartReportsASandboxThatExitsAndCleansUp(t *testing.T) {
 	}
 	if _, err := os.Stat(options.Home); err != nil {
 		t.Fatalf("bob's home folder was not created: %v", err)
+	}
+}
+
+func TestSandboxEndsWithSandboxRuntime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	// A sandbox-runtime that dies and leaves a process that has its output open, as OpenCode does.
+	script := `#!/bin/sh
+if [ "$1" = --version ]; then printf 'v22.12.0\n'; exit 0; fi
+printf '%s' "$$" > "` + root + `/group"
+/bin/sleep 60 &
+exit 3
+`
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "OpenCode exited before becoming ready") {
+		t.Fatalf("Start = %v", err)
+	}
+	group, err := os.ReadFile(filepath.Join(root, "group"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(string(group))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exited, err := inspectHostMCPGroup(context.Background(), pid); err != nil || !exited {
+		syscall.Kill(-pid, syscall.SIGKILL)
+		t.Fatalf("a process outlived sandbox-runtime: %v", err)
 	}
 }
 
