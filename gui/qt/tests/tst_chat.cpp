@@ -270,6 +270,27 @@ private slots:
         QTRY_COMPARE(questions->count(), 0);
     }
 
+    void showsWhatASubAgentAsks()
+    {
+        const QJsonObject call{{"id", "prt_1"}, {"sessionID", "ses_sub"}, {"messageID", "msg_2"}, {"type", "tool"}, {"tool", "bec_device_read"}, {"callID", "c1"},
+                               {"state", QJsonObject{{"status", "running"}, {"input", QJsonObject{{"device", "samx"}}}}}};
+        m_server->answers.insert(QStringLiteral("GET /session/ses_sub/message"),
+                                 QJsonArray{QJsonObject{{"info", QJsonObject{{"id", "msg_2"}, {"sessionID", "ses_sub"}, {"role", "assistant"}}},
+                                                        {"parts", QJsonArray{call}}}});
+        m_server->push(QStringLiteral("session.created"), {{"info", QJsonObject{{"id", "ses_sub"}, {"parentID", "ses_1"}}}});
+        m_server->push(QStringLiteral("permission.asked"),
+                       {{"id", "per_1"}, {"sessionID", "ses_sub"}, {"permission", "bec_device_read"}, {"tool", QJsonObject{{"messageID", "msg_2"}, {"callID", "c1"}}}});
+        RequestListModel *permissions = m_chat->permissions();
+        QTRY_COMPARE(permissions->count(), 1);
+        auto request = [permissions] { return permissions->index(0).data(RequestListModel::RequestRole).toMap(); };
+        // the call it is for is in the sub-agent's own messages
+        QTRY_COMPARE(request().value("tool").toString(), QStringLiteral("bec_device_read"));
+        QVERIFY(request().value("detail").toString().contains("samx"));
+        QVERIFY(request().value("subAgent").toBool());
+        QCOMPARE(m_chat->sessions()->count(), 1);
+        QVERIFY(m_chat->sessions()->index(0).data(SessionListModel::WaitingRole).toBool());
+    }
+
     void sendsOneAnswerToARequest()
     {
         const QString reply = QStringLiteral("POST /permission/per_1/reply");

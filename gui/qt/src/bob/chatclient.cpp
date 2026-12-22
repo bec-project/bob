@@ -268,8 +268,12 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
                 objects.insert(str(item.toObject(), "id"), item.toObject());
             return objects;
         };
-        if (results->sessions)
-            m_data.sessions = byId(*results->sessions);
+        if (results->sessions) {
+            m_data.sessions.clear();
+            m_data.parents.clear();
+            for (const QJsonValue &session : results->sessions->toArray())
+                addSession(m_data, session.toObject());
+        }
         if (results->status) {
             m_data.status.clear();
             const QJsonObject status = results->status->toObject();
@@ -286,6 +290,8 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
             if (changesLists(event))
                 applyEvent(m_data, event);
         }
+        for (const QJsonObject &request : std::as_const(m_data.permissions))
+            loadCaller(request);
         emit changed(QString(), EventEffect::Sessions | EventEffect::Status | EventEffect::Requests);
         done(results->sessions.has_value(), results->error);
     };
@@ -338,6 +344,8 @@ void ChatClient::onEvent(const QJsonObject &event)
     if (effect.changed())
         emit changed(effect.sessionID, effect.areas);
     const QJsonObject properties = event.value(QStringLiteral("properties")).toObject();
+    if (type == QStringLiteral("permission.asked"))
+        loadCaller(properties);
     if (type == QStringLiteral("session.idle"))
         resync(str(properties, "sessionID"));
     if (type == QStringLiteral("session.deleted"))
@@ -373,6 +381,13 @@ void ChatClient::loadMessages(const QString &sessionID)
         // a pending request shows its tool call, which these messages may hold
         emit changed(sessionID, EventEffect::Messages | EventEffect::Requests);
     }));
+}
+
+void ChatClient::loadCaller(const QJsonObject &request)
+{
+    const QString sessionID = str(request, "sessionID");
+    if (!m_data.messages.contains(sessionID) && !isLoading(sessionID))
+        loadMessages(sessionID);
 }
 
 // The session-wide diff stays empty in OpenCode 1.18, so changes are asked per prompt, and only for

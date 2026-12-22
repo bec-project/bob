@@ -55,6 +55,25 @@ bool dropRequests(SessionData &data, const std::function<bool(const QString &)> 
     return dropped > 0;
 }
 
+bool addSession(SessionData &data, const QJsonObject &info)
+{
+    const QString id = str(info, "id");
+    const QString parent = str(info, "parentID");
+    if (parent.isEmpty())
+        data.sessions.insert(id, info);
+    else
+        data.parents.insert(id, parent);
+    return parent.isEmpty();
+}
+
+QString chatOf(const SessionData &data, QString sessionID)
+{
+    // no more steps than there are sub-agents, whatever the server says of their parents
+    for (qsizetype steps = data.parents.size(); steps > 0 && data.parents.contains(sessionID); --steps)
+        sessionID = data.parents.value(sessionID);
+    return sessionID;
+}
+
 bool isIdle(const QJsonObject &status)
 {
     const QString type = str(status, "type");
@@ -108,15 +127,14 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
 
     if (type == QStringLiteral("session.created") || type == QStringLiteral("session.updated")) {
         const QJsonObject info = properties.value(QStringLiteral("info")).toObject();
-        if (!str(info, "parentID").isEmpty())
+        if (!addSession(data, info))
             return effect;
-        const QString id = str(info, "id");
-        data.sessions.insert(id, info);
         effect.areas = EventEffect::Sessions;
-        effect.sessionID = id;
+        effect.sessionID = str(info, "id");
     } else if (type == QStringLiteral("session.deleted")) {
         const QString id = str(properties.value(QStringLiteral("info")).toObject(), "id");
         data.sessions.remove(id);
+        data.parents.remove(id);
         data.messages.remove(id);
         data.status.remove(id);
         data.changes.remove(id);

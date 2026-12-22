@@ -31,7 +31,10 @@ struct PromptChanges
 // Everything the event stream keeps current, keyed by id.
 struct SessionData
 {
+    // The chats
     QHash<QString, QJsonObject> sessions;
+    // The session each sub-agent's session works for
+    QHash<QString, QString> parents;
     QHash<QString, QJsonObject> status;
     // Messages of the sessions that were opened, oldest first
     QHash<QString, QList<MessageEntry>> messages;
@@ -71,6 +74,12 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event);
 // Drops the requests of sessions that stopped: OpenCode goes on listing what a stopped answer asked,
 // and sends no event for it, but nothing waits for the reply any more. Says whether there were any.
 bool dropRequests(SessionData &data, const std::function<bool(const QString &sessionID)> &stopped);
+
+// Adds a session as the server describes it. Says whether it is a chat, not a sub-agent's session.
+bool addSession(SessionData &data, const QJsonObject &info);
+
+// The chat a session belongs to: itself, or the one its sub-agent works for.
+QString chatOf(const SessionData &data, QString sessionID);
 
 // Whether a session's status says that it does not run.
 bool isIdle(const QJsonObject &status);

@@ -120,6 +120,8 @@ private:
     // The events since the load began, or nothing when the stream dropped and opened again
     // meanwhile: the answer may lack what happened in between, and everything is loaded anew.
     std::optional<QList<QJsonObject>> endLoad(const Load &load);
+    // Loads the messages of a session that asks for permission, which hold the call it asks for.
+    void loadCaller(const QJsonObject &request);
     void loadChanges(const QString &sessionID);
     void resync(const QString &sessionID);
     // Asks one status at a time: OpenCode may take long to answer, and a client has few connections

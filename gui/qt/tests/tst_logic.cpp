@@ -189,8 +189,24 @@ void TestLogic::dropsADeletedSession()
     QVERIFY(data.sessions.isEmpty());
     QVERIFY(data.messages.isEmpty());
     QVERIFY(data.todos.isEmpty());
+}
+
+void TestLogic::findsTheChatASubAgentWorksFor()
+{
+    SessionData data;
+    applyEvent(data, serverEvent("session.created", json(R"({"info":{"id":"ses_1"}})")));
     // a sub-agent's session never joins the chat list
     QVERIFY(!applyEvent(data, serverEvent("session.created", json(R"({"info":{"id":"ses_2","parentID":"ses_1"}})"))).changed());
+    applyEvent(data, serverEvent("session.created", json(R"({"info":{"id":"ses_3","parentID":"ses_2"}})")));
+    QCOMPARE(data.sessions.keys(), QStringList{"ses_1"});
+    QCOMPARE(chatOf(data, "ses_1"), QStringLiteral("ses_1"));
+    QCOMPARE(chatOf(data, "ses_3"), QStringLiteral("ses_1"));
+    applyEvent(data, serverEvent("session.deleted", json(R"({"info":{"id":"ses_3","parentID":"ses_2"}})")));
+    QCOMPARE(chatOf(data, "ses_3"), QStringLiteral("ses_3"));
+    // each the other's parent
+    applyEvent(data, serverEvent("session.updated", json(R"({"info":{"id":"ses_4","parentID":"ses_5"}})")));
+    applyEvent(data, serverEvent("session.updated", json(R"({"info":{"id":"ses_5","parentID":"ses_4"}})")));
+    QVERIFY(!data.sessions.contains(chatOf(data, "ses_4")));
 }
 
 void TestLogic::recordsSessionErrorsInWords()

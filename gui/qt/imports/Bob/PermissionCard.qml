@@ -32,8 +32,9 @@ RequestCard {
     }
     Text {
         Layout.fillWidth: true
-        text: card.request.tool ? qsTr("Tool %1").arg(card.request.tool)
-                                : qsTr("Permission %1").arg(card.request.permission)
+        text: (card.request.tool ? qsTr("Tool %1").arg(card.request.tool)
+                                 : qsTr("Permission %1").arg(card.request.permission))
+              + (card.request.subAgent ? qsTr(" · asked by a sub-agent") : "")
         textFormat: Text.PlainText
         color: Theme.text3
         font.pixelSize: 13

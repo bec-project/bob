@@ -21,6 +21,7 @@ private slots:
     void tracksRequestsUntilAnswered();
     void dropsWhatAStoppedAnswerAsked();
     void dropsADeletedSession();
+    void findsTheChatASubAgentWorksFor();
     void recordsSessionErrorsInWords();
     void groupsTheStepsOfEachPrompt();
     void formatsNumbers();

@@ -287,15 +287,15 @@ void Chat::updateRequests()
     const auto mine = [this](const QHash<QString, QJsonObject> &requests) {
         QList<QJsonObject> list;
         for (const QJsonObject &request : requests) {
-            if (str(request, "sessionID") == m_currentId)
+            if (chatOf(m_client->data(), str(request, "sessionID")) == m_currentId)
                 list << request;
         }
         std::sort(list.begin(), list.end(), [](const QJsonObject &a, const QJsonObject &b) { return str(a, "id") < str(b, "id"); });
         return list;
     };
-    const QList<MessageEntry> entries = m_client->data().messages.value(m_currentId);
     QList<RequestListModel::Row> permissions;
     for (const QJsonObject &request : mine(m_client->data().permissions)) {
+        const QList<MessageEntry> entries = m_client->data().messages.value(str(request, "sessionID"));
         const QString callID = str(obj(request, "tool"), "callID");
         QJsonObject tool;
         for (auto entry = entries.crbegin(); entry != entries.crend() && tool.isEmpty() && !callID.isEmpty(); ++entry) {
@@ -317,6 +317,7 @@ void Chat::updateRequests()
                                               {QStringLiteral("detail"), view.detail},
                                               {QStringLiteral("tool"), str(tool, "tool")},
                                               {QStringLiteral("permission"), str(request, "permission")},
+                                              {QStringLiteral("subAgent"), str(request, "sessionID") != m_currentId},
                                               {QStringLiteral("always"), always}},
                                              m_answering.contains(id)};
     }
@@ -393,9 +394,9 @@ void Chat::flush()
     if (dirty & SessionList) {
         QSet<QString> waiting;
         for (const QJsonObject &request : m_client->data().permissions)
-            waiting.insert(str(request, "sessionID"));
+            waiting.insert(chatOf(m_client->data(), str(request, "sessionID")));
         for (const QJsonObject &request : m_client->data().questions)
-            waiting.insert(str(request, "sessionID"));
+            waiting.insert(chatOf(m_client->data(), str(request, "sessionID")));
         const QDate today = QDate::currentDate();
         QList<SessionListModel::Row> rows;
         for (const QJsonObject &session : sortedSessions(m_client->data().sessions)) {
@@ -598,7 +599,7 @@ void Chat::onChanged(const QString &sessionID, int areas)
     if (areas & EventEffect::Messages)
         dirty |= (open ? Thread | Current | Usage : 0) | (child ? Children : 0);
     if (areas & EventEffect::Requests)
-        dirty |= SessionList | Children | (open ? Thread | Requests : 0);
+        dirty |= SessionList | Children | Thread | Requests;
     if (areas & EventEffect::Errors)
         dirty |= open ? Thread : 0;
     if (areas & EventEffect::Todos)
