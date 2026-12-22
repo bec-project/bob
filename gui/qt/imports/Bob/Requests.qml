@@ -16,6 +16,8 @@ Item {
         sequences: Qt.platform.os === "osx" ? ["Ctrl+Return", "Ctrl+Enter", "Meta+Return", "Meta+Enter"]
                                             : ["Ctrl+Return", "Ctrl+Enter"]
         enabled: permissions.count > 0
+        // one press, one request
+        autoRepeat: false
         onActivated: Chat.replyPermission(permissions.itemAt(0).request.id, "once")
     }
 

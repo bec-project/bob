@@ -120,12 +120,15 @@ Item {
                         Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
                         Keys.onPressed: (event) => {
                             const plain = !(event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))
+                            // Ctrl+Enter allows a request, and does nothing once none waits
+                            const command = event.modifiers & (Qt.ControlModifier | Qt.MetaModifier)
                             if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && plain && !inputMethodComposing) {
                                 event.accepted = composer.step(event.key === Qt.Key_Up)
                             } else if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
                                        && !(event.modifiers & Qt.ShiftModifier) && !inputMethodComposing) {
                                 event.accepted = true
-                                composer.submit()
+                                if (!command)
+                                    composer.submit()
                             } else if (event.key === Qt.Key_Escape && Chat.busy) {
                                 event.accepted = true
                                 Chat.abort()
