@@ -132,6 +132,11 @@ private slots:
         QCOMPARE(gauge.value("low").toString(), QString("-50"));
         QVERIFY(gauge.value("fraction").toDouble() > 0.5);
         QCOMPARE(reading.value("table").toObject().value("columns").toArray(), QJsonArray({"Signal", "Value", "Age"}));
+
+        const QJsonObject moving = buildCard("bec_device_read", json(R"({"summary": "s", "data": {"name": "samx", "egu": "mm",
+            "limits": {"low": -50, "high": 50}, "readback": {"samx_motor_is_moving": {"value": 0, "age_s": 2.5}}}})"));
+        QVERIFY(!moving.contains("gauge"));
+        QCOMPARE(row(moving, 0), QStringList({"samx_motor_is_moving", "0", "2.5 s"}));
     }
 
     void listsDevicesWithANoteWhenThePageIsPartial()

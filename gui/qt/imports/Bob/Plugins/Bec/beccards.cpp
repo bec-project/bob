@@ -381,9 +381,8 @@ void deviceReadCard(Card &card, const QJsonObject &data)
     const QString name = str(orElse(data.value("name"), QString()));
     const QString egu = str(orElse(data.value("egu"), QString()));
     const QJsonObject readback = object(data.value("readback"));
-    QJsonObject main = object(readback.value(name));
-    if (!truthy(readback.value(name)))
-        main = readback.isEmpty() ? QJsonObject() : object(readback.begin().value());
+    // the unit and the limits are those of the reading named like the device
+    const QJsonObject main = object(readback.value(name));
     const QJsonValue value = main.value("value");
     const QJsonObject limits = object(data.value("limits"));
     const QJsonValue low = limits.value("low");
