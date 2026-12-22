@@ -52,6 +52,9 @@ var firstClientWait = 30 * time.Second
 // healthInterval is how often the broker checks that bob still runs; tests shorten it.
 var healthInterval = 5 * time.Second
 
+// acceptRetry is how long the broker waits after it could not accept a client; tests shorten it.
+var acceptRetry = time.Second
+
 const (
 	healthTimeout = 10 * time.Second
 	// healthFailures checks in a row that could not tell whether bob runs count as bob gone.
@@ -257,8 +260,15 @@ func (b *broker) serve(ctx context.Context, listener net.Listener) error {
 	go func() {
 		for {
 			conn, err := listener.Accept()
-			if err != nil {
+			if errors.Is(err, net.ErrClosed) {
 				return
+			}
+			if err != nil {
+				// This passes, such as too many open files once clients leave; without the
+				// loop, clients would connect and wait for an answer that never comes.
+				b.logf("cannot accept a client: %v", err)
+				time.Sleep(acceptRetry)
+				continue
 			}
 			go b.handle(conn)
 		}

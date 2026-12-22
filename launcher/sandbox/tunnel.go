@@ -29,8 +29,13 @@ const tunnelDialTimeout = 10 * time.Second
 func serveTunnel(listener net.Listener, dial func(context.Context) (net.Conn, error)) {
 	for {
 		conn, err := listener.Accept()
-		if err != nil {
+		if errors.Is(err, net.ErrClosed) {
 			return
+		}
+		if err != nil {
+			// Any other error passes, such as too many open files once connections close.
+			time.Sleep(100 * time.Millisecond)
+			continue
 		}
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), tunnelDialTimeout)
