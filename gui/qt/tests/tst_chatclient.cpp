@@ -58,8 +58,9 @@ public:
     QHash<QString, QJsonValue> answers;
     QHash<QString, int> failures;
     QHash<QString, int> delays;
-    // Requests whose answer breaks off after its first bytes
+    // Requests whose answer breaks off after its first bytes, and those sent on to another address
     QSet<QString> broken;
+    QHash<QString, QString> redirects;
     // Called when a request has come in, before its answer goes out.
     std::function<void(const QString &request)> asked;
 
@@ -92,10 +93,11 @@ private:
         auto reply = [this, client, request](int status, const QJsonValue &body) {
             const QByteArray json = body.isArray() ? QJsonDocument(body.toArray()).toJson(QJsonDocument::Compact)
                                                    : QJsonDocument(body.toObject()).toJson(QJsonDocument::Compact);
+            const QByteArray head = redirects.contains(request) ? "Location: " + redirects.value(request).toUtf8() + "\r\n" : QByteArray();
             const QByteArray body_ = broken.contains(request) ? json.left(5) : json;
-            QTimer::singleShot(delays.value(request), client, [client, status, json, body_] {
+            QTimer::singleShot(delays.value(request), client, [client, status, json, head, body_] {
                 client->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: "
-                              + QByteArray::number(json.size()) + "\r\nConnection: close\r\n\r\n" + body_);
+                              + QByteArray::number(json.size()) + "\r\n" + head + "Connection: close\r\n\r\n" + body_);
                 client->disconnectFromHost();
             });
         };
@@ -104,7 +106,9 @@ private:
             return;
         }
         const QString get = method == QStringLiteral("GET") ? path : QString();
-        if (failures.contains(request)) {
+        if (redirects.contains(request)) {
+            reply(302, QJsonObject());
+        } else if (failures.contains(request)) {
             reply(failures.value(request), QJsonObject{{"message", "made to fail"}});
         } else if (answers.contains(request)) {
             reply(200, answers.value(request));
@@ -513,6 +517,24 @@ private slots:
         QVERIFY2(failure->message.contains("did not answer"), qPrintable(failure->message));
         QTRY_VERIFY_WITH_TIMEOUT(summaryDone, 5000);
         QVERIFY(!summaryFailure);
+    }
+
+    // The password goes to the server of the connection and nowhere else.
+    void doesNotFollowARedirectToAnotherServer()
+    {
+        FakeOpencode server;
+        FakeOpencode other;
+        server.redirects["GET /config"] = other.connection().value("url").toString() + "/config";
+        OpencodeApi api(server.connection());
+        std::optional<ApiError> failure;
+        bool done = false;
+        api.config([&](const QJsonValue &, const std::optional<ApiError> &error) {
+            failure = error;
+            done = true;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(done, 5000);
+        QVERIFY(failure);
+        QVERIFY(other.requests.isEmpty());
     }
 
     void dropsAnswersOfAClosedConnection()

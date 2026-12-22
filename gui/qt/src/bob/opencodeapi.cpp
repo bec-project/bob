@@ -55,6 +55,8 @@ QNetworkRequest OpencodeApi::newRequest(const QString &path, const QUrlQuery &qu
     QNetworkRequest request(url);
     request.setRawHeader("Authorization", m_auth);
     request.setRawHeader("Accept", "application/json");
+    // Qt sends the password along when it follows a redirect
+    request.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::SameOriginRedirectPolicy);
     return request;
 }
 
