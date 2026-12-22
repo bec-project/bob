@@ -51,6 +51,7 @@ Item {
             spacing: 8
             Spinner {}
             Text {
+                Layout.fillWidth: true
                 text: row.item.text ?? qsTr("Working…")
                 textFormat: Text.PlainText
                 color: Theme.text3
