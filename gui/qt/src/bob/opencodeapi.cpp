@@ -128,8 +128,10 @@ void OpencodeApi::health(ApiCallback done)
 
 void OpencodeApi::sessions(ApiCallback done)
 {
+    // without a limit OpenCode lists the latest 100; bob does not start with more than 5000
     QUrlQuery query;
     query.addQueryItem(QStringLiteral("roots"), QStringLiteral("true"));
+    query.addQueryItem(QStringLiteral("limit"), QStringLiteral("5000"));
     request("GET", QStringLiteral("/session"), query, QJsonValue::Undefined, done);
 }
 

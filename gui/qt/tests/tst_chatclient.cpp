@@ -77,6 +77,18 @@ private slots:
         QVERIFY(client.isOpen());
     }
 
+    void listsEveryChat()
+    {
+        FakeOpencode server;
+        QJsonArray sessions;
+        for (int i = 0; i < 150; ++i)
+            sessions << QJsonObject{{"id", QStringLiteral("ses_%1").arg(i)}};
+        server.answers["GET /session"] = sessions;
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        QCOMPARE(client.data().sessions.size(), 150);
+    }
+
     void refusesAWrongPassword()
     {
         FakeOpencode server;

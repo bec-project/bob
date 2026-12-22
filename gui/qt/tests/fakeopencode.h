@@ -9,6 +9,8 @@
 #include <QTcpSocket>
 #include <QTest>
 #include <QTimer>
+#include <QUrl>
+#include <QUrlQuery>
 
 #include <functional>
 
@@ -81,7 +83,8 @@ private:
             return;
         const QList<QByteArray> start = lines.first().trimmed().split(' ');
         const QString method = QString::fromUtf8(start.value(0));
-        const QString path = QString::fromUtf8(start.value(1)).section(QLatin1Char('?'), 0, 0);
+        const QUrl target(QString::fromUtf8(start.value(1)));
+        const QString path = target.path();
         lastBody = QJsonDocument::fromJson(buffer.mid(end + 4, length)).object();
         buffer.clear();
         const QString request = method + QLatin1Char(' ') + path;
@@ -107,6 +110,13 @@ private:
             reply(302, QJsonObject());
         } else if (failures.contains(request)) {
             reply(failures.value(request), QJsonObject{{"message", "made to fail"}});
+        } else if (get == "/session" && answers.contains(request)) {
+            // the latest first, and only as many as asked for
+            const QString limit = QUrlQuery(target).queryItemValue("limit");
+            QJsonArray sessions = answers.value(request).toArray();
+            while (sessions.size() > (limit.isEmpty() ? 100 : limit.toInt()))
+                sessions.removeLast();
+            reply(200, sessions);
         } else if (answers.contains(request)) {
             reply(200, answers.value(request));
         } else if (get == "/event") {
