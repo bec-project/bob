@@ -607,7 +607,8 @@ void Chat::onChanged(const QString &sessionID, int areas)
     if (areas & EventEffect::Status)
         dirty |= SessionList | (open ? Thread | Current | Usage : 0) | (child ? Children | Current : 0);
     if (areas & EventEffect::Messages)
-        dirty |= (open ? Thread | Current | Usage : 0) | (child ? Children : 0);
+        // a request shows its tool call, whose input can arrive after it
+        dirty |= (open ? Thread | Current | Usage : 0) | (child ? Children : 0) | (m_permissions->count() > 0 ? Requests : 0);
     if (areas & EventEffect::Requests)
         dirty |= SessionList | Children | Thread | Requests;
     if (areas & EventEffect::Errors)

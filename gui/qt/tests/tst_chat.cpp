@@ -341,6 +341,10 @@ private slots:
         // the call it is for is in the sub-agent's own messages
         QTRY_COMPARE(request().value("tool").toString(), QStringLiteral("bec_device_read"));
         QVERIFY(request().value("detail").toString().contains("samx"));
+        QJsonObject complete = call;
+        complete["state"] = QJsonObject{{"status", "running"}, {"input", QJsonObject{{"device", "samy"}}}};
+        m_server->push(QStringLiteral("message.part.updated"), {{"part", complete}});
+        QTRY_VERIFY(request().value("detail").toString().contains("samy"));
         QVERIFY(request().value("subAgent").toBool());
         QCOMPARE(m_chat->sessions()->count(), 1);
         QVERIFY(m_chat->sessions()->index(0).data(SessionListModel::WaitingRole).toBool());
