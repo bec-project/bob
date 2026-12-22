@@ -67,14 +67,10 @@ Item {
                 anchors.fill: parent
                 anchors.leftMargin: 12
                 anchors.rightMargin: 4
-                TextEdit {
+                SelectableText {
                     Layout.fillWidth: true
                     text: Chat.notice.text ?? ""
-                    readOnly: true
-                    selectByMouse: true
-                    wrapMode: TextEdit.Wrap
                     color: Chat.notice.tone === "info" ? Theme.info : Theme.error
-                    font.pixelSize: 13
                 }
                 IconButton {
                     iconName: "x"
@@ -112,7 +108,7 @@ Item {
                         bottomPadding: 4
                         wrapMode: TextEdit.Wrap
                         color: Theme.text
-                        selectionColor: Theme.accentSoft
+                        selectionColor: Theme.selection
                         selectedTextColor: Theme.text
                         placeholderText: Chat.busy ? qsTr("Queue a follow-up…") : qsTr("Ask anything")
                         placeholderTextColor: Theme.text3

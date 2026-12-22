@@ -227,16 +227,13 @@ Rectangle {
             Layout.fillWidth: true
             implicitHeight: patchText.implicitHeight + 8
             color: Theme.surface2
-            TextEdit {
+            SelectableText {
                 id: patchText
                 x: 12
                 y: 4
                 width: parent.width - 24
-                readOnly: true
-                selectByMouse: true
                 textFormat: TextEdit.RichText
                 wrapMode: TextEdit.WrapAnywhere
-                color: Theme.text
                 font.family: Theme.mono
                 font.pixelSize: 11
                 text: fileDiff.open ? Desktop.patchHtml(fileDiff.diff.patch ?? "", Theme.ok, Theme.error, Theme.info) : ""

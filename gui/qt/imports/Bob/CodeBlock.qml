@@ -17,21 +17,14 @@ Rectangle {
         id: hover
     }
 
-    TextEdit {
+    SelectableText {
         id: code
         x: 14
         y: 12
         width: parent.width - 28
         text: block.text
-        readOnly: true
-        selectByMouse: true
-        textFormat: TextEdit.PlainText
         wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-        color: Theme.text
-        selectionColor: Theme.accentSoft
-        selectedTextColor: Theme.text
         font.family: Theme.mono
-        font.pixelSize: 13
     }
     Text {
         visible: block.language !== "" && !hover.hovered

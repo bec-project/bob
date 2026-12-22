@@ -28,6 +28,7 @@ PermissionCard 1.0 PermissionCard.qml
 QuestionCard 1.0 QuestionCard.qml
 RequestCard 1.0 RequestCard.qml
 Requests 1.0 Requests.qml
+SelectableText 1.0 SelectableText.qml
 SessionRow 1.0 SessionRow.qml
 SettingsDialog 1.0 SettingsDialog.qml
 Sidebar 1.0 Sidebar.qml

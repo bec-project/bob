@@ -53,14 +53,11 @@ RequestCard {
             contentHeight: detail.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
-            TextEdit {
+            SelectableText {
                 id: detail
                 width: parent.width
                 text: card.request.detail
-                readOnly: true
-                selectByMouse: true
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                color: Theme.text
                 font.family: Theme.mono
                 font.pixelSize: 12
             }

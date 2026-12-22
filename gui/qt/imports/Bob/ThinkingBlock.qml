@@ -48,16 +48,11 @@ Rectangle {
             interactive: contentHeight > height
             // a growing thought stays at its newest line
             onContentHeightChanged: if (block.item.running) contentY = Math.max(0, contentHeight - height)
-            TextEdit {
+            SelectableText {
                 id: thought
                 width: parent.width
                 text: block.item.text || "…"
-                readOnly: true
-                selectByMouse: true
-                wrapMode: TextEdit.Wrap
                 color: Theme.text2
-                selectionColor: Theme.accentSoft
-                font.pixelSize: 13
             }
         }
     }

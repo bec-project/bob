@@ -3,18 +3,12 @@ import QtQuick.Controls.Basic
 import Bob.Backend
 
 // Model output as Markdown, selectable; links show where they lead and open in the browser.
-TextEdit {
+SelectableText {
     id: view
 
     property string markdown
 
-    readOnly: true
-    selectByMouse: true
     textFormat: TextEdit.RichText
-    wrapMode: TextEdit.Wrap
-    color: Theme.text
-    selectionColor: Theme.accentSoft
-    selectedTextColor: Theme.text
     font.pixelSize: 14
     onLinkActivated: (link) => Desktop.openExternal(link)
     onHoveredLinkChanged: {

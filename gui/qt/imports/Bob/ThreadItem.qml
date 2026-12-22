@@ -257,17 +257,13 @@ Item {
             implicitHeight: errorText.implicitHeight + 16
             radius: Theme.radiusSmall
             color: Theme.errorSoft
-            TextEdit {
+            SelectableText {
                 id: errorText
                 x: 12
                 y: 8
                 width: parent.width - 24
                 text: row.item.text
-                readOnly: true
-                selectByMouse: true
                 color: Theme.error
-                font.pixelSize: 13
-                wrapMode: TextEdit.Wrap
             }
         }
     }

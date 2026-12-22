@@ -176,16 +176,10 @@ Rectangle {
             contentHeight: preText.implicitHeight
             boundsBehavior: Flickable.StopAtBounds
             interactive: contentHeight > height
-            TextEdit {
+            SelectableText {
                 id: preText
                 width: parent.width
-                readOnly: true
-                selectByMouse: true
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
-                textFormat: TextEdit.PlainText
-                color: Theme.text
-                selectionColor: Theme.accentSoft
-                selectedTextColor: Theme.text
                 font.family: Theme.mono
                 font.pixelSize: 12
             }

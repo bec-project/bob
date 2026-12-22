@@ -80,17 +80,14 @@ Item {
                         implicitHeight: errorText.implicitHeight + 20
                         radius: Theme.radiusSmall
                         color: Theme.errorSoft
-                        TextEdit {
+                        SelectableText {
                             id: errorText
                             anchors.fill: parent
                             anchors.margins: 10
-                            readOnly: true
-                            selectByMouse: true
                             text: Chat.connectError
                             color: Theme.error
                             font.family: Theme.mono
                             font.pixelSize: 12
-                            wrapMode: TextEdit.Wrap
                         }
                     }
 

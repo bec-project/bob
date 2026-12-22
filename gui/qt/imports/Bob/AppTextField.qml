@@ -12,7 +12,7 @@ TextField {
     rightPadding: 10
     color: Theme.text
     placeholderTextColor: Theme.text3
-    selectionColor: Theme.accentSoft
+    selectionColor: Theme.selection
     selectedTextColor: Theme.text
     font.pixelSize: 14
     font.family: monospace ? Theme.mono : Qt.application.font.family

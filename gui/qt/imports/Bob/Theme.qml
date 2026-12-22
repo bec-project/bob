@@ -20,6 +20,8 @@ QtObject {
     readonly property color accent: dark ? "#6a9cf5" : "#2f6fde"
     // behind white text
     readonly property color accentFill: "#2f6fde"
+    // behind selected text
+    readonly property color selection: dark ? "#2b4a80" : "#bcd3fb"
     readonly property color accentSoft: dark ? "#1d2b45" : "#e6eefc"
     readonly property color accentText: dark ? "#a9c5fa" : "#1d4fa8"
     readonly property color ok: dark ? "#4cc584" : "#157a43"
