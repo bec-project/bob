@@ -51,19 +51,13 @@ Rectangle {
             color: Theme.errorSoft
         }
     }
-    TextEdit {
+    SelectableText {
         id: lines
         x: 10
         y: 6
         width: parent.width - 20
         text: block.code
-        readOnly: true
-        selectByMouse: true
-        textFormat: TextEdit.PlainText
         wrapMode: TextEdit.WrapAnywhere
-        color: Theme.text
-        selectionColor: Theme.accentSoft
-        selectedTextColor: Theme.text
         font.family: Theme.mono
         font.pixelSize: 12
     }
