@@ -13,6 +13,7 @@ Item {
         Spinner {}
         Text {
             id: label
+            textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 13
         }

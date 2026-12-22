@@ -53,6 +53,9 @@ ApplicationWindow {
 
     Loader {
         anchors.fill: parent
+        // Every tooltip in the app is this shared one. It shows names, paths and errors as they are,
+        // never as markup.
+        Component.onCompleted: (ToolTip.toolTip.contentItem as Text).textFormat = Text.PlainText
         sourceComponent: {
             switch (Chat.phase) {
             case "ready": return chat

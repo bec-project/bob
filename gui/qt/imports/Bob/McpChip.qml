@@ -43,6 +43,7 @@ AbstractButton {
             Text {
                 text: chip.server.name
                 color: chip.tone === "error" || chip.tone === "warn" ? Theme.tone(chip.tone) : Theme.text2
+                textFormat: Text.PlainText
                 font.pixelSize: 12
             }
         }

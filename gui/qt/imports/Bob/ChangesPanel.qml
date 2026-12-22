@@ -188,6 +188,7 @@ Rectangle {
                 Text {
                     Layout.fillWidth: true
                     text: fileDiff.diff.file ?? qsTr("(unnamed)")
+                    textFormat: Text.PlainText
                     color: Theme.text
                     font.family: Theme.mono
                     font.pixelSize: 12

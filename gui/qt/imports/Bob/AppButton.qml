@@ -43,6 +43,7 @@ Button {
             visible: control.text !== ""
             text: control.text
             font: control.font
+            textFormat: Text.PlainText
             color: control.textColor
             elide: Text.ElideRight
             Layout.fillWidth: true

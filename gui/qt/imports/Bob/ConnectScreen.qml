@@ -111,8 +111,8 @@ Item {
                         Layout.fillWidth: true
                         Text {
                             Layout.fillWidth: true
-                            text: qsTr("This app holds <b>%1</b>.").arg(Bob.status.name ?? "")
-                            textFormat: Text.StyledText
+                            text: qsTr("This app holds %1.").arg(Bob.status.name ?? "")
+                            textFormat: Text.PlainText
                             color: Theme.text
                             font.pixelSize: 13
                         }

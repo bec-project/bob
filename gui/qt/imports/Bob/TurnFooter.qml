@@ -84,6 +84,7 @@ Flow {
         }
         Text {
             id: label
+            textFormat: Text.PlainText
             color: Theme.text3
             font.pixelSize: 12
         }

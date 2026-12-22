@@ -52,6 +52,7 @@ Item {
             Spinner {}
             Text {
                 text: row.item.text ?? qsTr("Working…")
+                textFormat: Text.PlainText
                 color: Theme.text3
                 font.pixelSize: 13
             }

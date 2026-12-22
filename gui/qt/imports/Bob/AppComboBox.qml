@@ -28,6 +28,7 @@ ComboBox {
         rightPadding: 24
         text: control.displayText
         font: control.font
+        textFormat: Text.PlainText
         color: Theme.text
         verticalAlignment: Text.AlignVCenter
         elide: Text.ElideRight
@@ -55,6 +56,7 @@ ComboBox {
         contentItem: Text {
             text: control.textRole ? modelData[control.textRole] : modelData
             font: control.font
+            textFormat: Text.PlainText
             color: Theme.text
             elide: Text.ElideRight
             verticalAlignment: Text.AlignVCenter

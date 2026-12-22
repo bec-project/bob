@@ -156,6 +156,7 @@ Dialog {
                         return line
                     }
                     color: Theme.text3
+                    textFormat: Text.PlainText
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }

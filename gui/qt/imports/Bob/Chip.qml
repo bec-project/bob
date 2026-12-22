@@ -16,6 +16,7 @@ Rectangle {
         id: label
         anchors.centerIn: parent
         text: chip.text
+        textFormat: Text.PlainText
         color: chip.tone ? Theme.tone(chip.tone) : Theme.text2
         font.pixelSize: 12
     }

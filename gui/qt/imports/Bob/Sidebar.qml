@@ -138,6 +138,7 @@ Rectangle {
                         line += " · OpenCode " + Chat.serverVersion
                     return line
                 }
+                textFormat: Text.PlainText
                 color: Theme.text3
                 font.pixelSize: 12
                 elide: Text.ElideRight

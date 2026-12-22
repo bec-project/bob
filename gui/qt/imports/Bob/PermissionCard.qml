@@ -39,17 +39,20 @@ RequestCard {
             Layout.fillWidth: true
             text: card.request.title
             color: Theme.text
+            textFormat: Text.PlainText
             font.pixelSize: 14
             font.weight: Font.DemiBold
             wrapMode: Text.Wrap
         }
     }
     Text {
-        text: card.request.tool ? qsTr("Tool <code>%1</code>").arg(card.request.tool)
-                                : qsTr("Permission <code>%1</code>").arg(card.request.permission)
-        textFormat: Text.StyledText
+        Layout.fillWidth: true
+        text: card.request.tool ? qsTr("Tool %1").arg(card.request.tool)
+                                : qsTr("Permission %1").arg(card.request.permission)
+        textFormat: Text.PlainText
         color: Theme.text3
         font.pixelSize: 13
+        elide: Text.ElideRight
     }
     Rectangle {
         visible: card.request.detail !== ""

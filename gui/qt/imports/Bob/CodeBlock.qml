@@ -39,6 +39,7 @@ Rectangle {
         anchors.top: parent.top
         anchors.margins: 6
         text: block.language
+        textFormat: Text.PlainText
         color: Theme.text3
         font.pixelSize: 11
     }
