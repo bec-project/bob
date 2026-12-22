@@ -272,8 +272,9 @@ void TestLogic::exportsTheChatAsMarkdown()
     answer.parts = {json(R"({"id":"p2","type":"reasoning","text":"Let me check.","time":{"start":1}})"),
                     json(R"({"id":"p3","type":"tool","tool":"bec_mcp_bec_status","callID":"c","state":{"status":"completed","input":{},"output":"{}","title":"","metadata":{},"time":{"start":1,"end":2}}})"),
                     json(R"({"id":"p4","type":"text","text":"Yes, all services run."})")};
-    const QDateTime exported = QDateTime::fromMSecsSinceEpoch(0, QTimeZone::UTC);
+    const QDateTime exported(QDate(1970, 1, 2), QTime(8, 5), QTimeZone::UTC);
     const QString markdown = ChatLogic::chatMarkdown(session, {prompt, answer}, false, exported, 99999);
+    QVERIFY2(markdown.contains("Exported 1970-01-02 08:05 UTC · started 1970-01-01 00:00 UTC\n"), qPrintable(markdown));
     QVERIFY(markdown.contains("# Beamline health/check"));
     QVERIFY(markdown.contains("## You\n\nIs it healthy?"));
     QVERIFY(markdown.contains("- `bec_mcp_bec_status`"));

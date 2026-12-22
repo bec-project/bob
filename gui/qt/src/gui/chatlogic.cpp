@@ -149,10 +149,10 @@ QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entr
     QStringList lines = {QStringLiteral("# %1").arg(title.isEmpty() ? QStringLiteral("Chat") : title), QString()};
     if (!session.isEmpty()) {
         const double created = session.value(QStringLiteral("time")).toObject().value(QStringLiteral("created")).toDouble();
-        const QString format = QStringLiteral("yyyy-MM-dd HH:mm");
+        const QString format = QStringLiteral("yyyy-MM-dd HH:mm t");
         lines << QStringLiteral("Exported %1 · started %2")
-                     .arg(exported.toUTC().toString(format),
-                          QDateTime::fromMSecsSinceEpoch(qint64(created), QTimeZone::UTC).toString(format))
+                     .arg(exported.toString(format),
+                          QDateTime::fromMSecsSinceEpoch(qint64(created), exported.timeZone()).toString(format))
               << QString();
     }
     for (const Turn &turn : groupTurns(entries)) {
