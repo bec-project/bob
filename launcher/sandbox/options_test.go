@@ -1,8 +1,10 @@
 package sandbox
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -32,6 +34,26 @@ func TestBindAddressDefaultsToLoopback(t *testing.T) {
 		if resolved.BindAddress != test.want {
 			t.Errorf("bind address %q resolved to %q, want %q", test.address, resolved.BindAddress, test.want)
 		}
+	}
+}
+
+func TestLaunchNameTellsNothingOfThePassword(t *testing.T) {
+	options, _ := fakeSandbox(t)
+	first, err := getResolvedOptions(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := getResolvedOptions(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := fmt.Sprintf("bob-%d-", os.Getuid())
+	suffix, ok := strings.CutPrefix(first.name, prefix)
+	if !ok || len(suffix) != 8 || first.name == second.name {
+		t.Fatalf("launch names %q and %q, want %s and 8 digits that differ", first.name, second.name, prefix)
+	}
+	if len(first.password) != 48 || first.password == second.password || strings.Contains(first.password, suffix) {
+		t.Fatal("the launch name carries a part of the server password, or the password is not a new one of 48 digits")
 	}
 }
 

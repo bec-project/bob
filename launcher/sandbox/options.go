@@ -198,12 +198,13 @@ func getResolvedOptions(input Options) (resolvedOptions, error) {
 		server.HostCommand[0] = executable
 		options.MCPServers[name] = server
 	}
-	var token [24]byte
+	// The name is shown and logged, so it takes no part of the password.
+	var token [28]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return resolvedOptions{}, err
 	}
-	options.password = hex.EncodeToString(token[:])
-	options.name = fmt.Sprintf("bob-%d-%s", os.Getuid(), options.password[:8])
+	options.password = hex.EncodeToString(token[:24])
+	options.name = fmt.Sprintf("bob-%d-%x", os.Getuid(), token[24:])
 	return options, nil
 }
 
