@@ -216,26 +216,27 @@ Item {
     Component {
         id: patch
         Item {
-            implicitHeight: patchText.implicitHeight
-            Text {
-                id: patchText
+            implicitHeight: files.implicitHeight
+            BaseButton {
+                id: files
                 width: Math.min(implicitWidth, parent.width)
                 text: (row.item.count === 1 ? qsTr("Changed 1 file: %1") : qsTr("Changed %1 files: %2").arg(row.item.count)).arg(row.item.names)
-                textFormat: Text.PlainText
-                color: Theme.accentText
-                font.pixelSize: 13
-                font.underline: patchHover.hovered
-                elide: Text.ElideRight
+                tip: qsTr("Show the changes")
+                onClicked: Prefs.panel = "core/changes"
                 HoverHandler {
-                    id: patchHover
                     cursorShape: Qt.PointingHandCursor
                 }
-                TapHandler {
-                    onTapped: Prefs.panel = "core/changes"
+                background: FocusRing {
+                    visible: files.visualFocus
                 }
-                ToolTip.visible: patchHover.hovered
-                ToolTip.text: qsTr("Show the changes")
-                ToolTip.delay: 500
+                contentItem: Text {
+                    text: files.text
+                    textFormat: Text.PlainText
+                    color: Theme.accentText
+                    font.pixelSize: 13
+                    font.underline: files.hovered
+                    elide: Text.ElideRight
+                }
             }
         }
     }
