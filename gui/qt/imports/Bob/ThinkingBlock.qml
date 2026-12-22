@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob.Backend
 
@@ -43,8 +44,15 @@ Rectangle {
             Layout.preferredHeight: Math.min(280, thought.implicitHeight)
             Layout.bottomMargin: 4
             contentHeight: thought.implicitHeight
-            // a growing thought stays at its newest line
-            onContentHeightChanged: if (block.item.running) contentY = Math.max(0, contentHeight - height)
+            // a growing thought stays at its newest line, until the user scrolls up
+            property bool following: true
+            property real scrolledFrom: 0
+            readonly property bool scrolling: moving || ScrollBar.vertical.pressed
+            onScrollingChanged: {
+                following = !scrolling && contentY > scrolledFrom && contentHeight - height - contentY < 80
+                scrolledFrom = contentY
+            }
+            onContentHeightChanged: if (block.item.running && following) contentY = Math.max(0, contentHeight - height)
             SelectableText {
                 id: thought
                 width: parent.width - 10
