@@ -7,8 +7,9 @@ import Bob.Backend
 Rectangle {
     id: panel
 
-    // the width the user gave it
+    // the width the user gave it, up to `maximum`
     readonly property int size: splitter.size
+    property alias maximum: splitter.maximum
 
     width: size
     color: Theme.surface

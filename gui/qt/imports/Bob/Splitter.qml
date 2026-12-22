@@ -12,9 +12,11 @@ Item {
     required property string key
     required property int initial
     property int minimum: 240
+    // the most there is room for now; a wider choice is kept for when there is more
+    property int maximum: 10000
     property string side: "right"
     // the width to draw the element with
-    readonly property int size: dragging >= 0 ? dragging : (Prefs.widths[key] ?? initial)
+    readonly property int size: Math.min(Math.max(minimum, maximum), dragging >= 0 ? dragging : (Prefs.widths[key] ?? initial))
 
     property int dragging: -1
     property real startX
@@ -51,13 +53,11 @@ Item {
                 return
             const point = mapToItem(null, mouse.x, mouse.y)
             const delta = point.x - splitter.startX
-            const window = splitter.Window.window
             splitter.dragging = Desktop.clampWidth(
-                splitter.startWidth + (splitter.side === "left" ? -delta : delta), splitter.minimum,
-                window ? window.width : 1280)
+                splitter.startWidth + (splitter.side === "left" ? -delta : delta), splitter.minimum, splitter.maximum)
         }
         onReleased: {
-            if (splitter.dragging >= 0)
+            if (splitter.dragging >= 0 && splitter.dragging !== splitter.startWidth)
                 Prefs.setWidth(splitter.key, splitter.dragging)
             splitter.dragging = -1
         }

@@ -3,7 +3,8 @@ import QtQuick.Layouts
 import Bob.Backend
 
 // The chat: the chat list, the open chat with its composer, and the side panels. Below 900 px the
-// chat list and the open side panel float over the chat instead of narrowing it.
+// chat list and the open side panel float over the chat instead of narrowing it, and so does a side
+// panel that would leave the chat too little room beside a chat list.
 Item {
     id: view
 
@@ -11,6 +12,10 @@ Item {
 
     readonly property bool narrow: width < 900
     readonly property int railWidth: 42
+    // the chat keeps this much beside the chat list and a side panel
+    readonly property int chatMinimum: 400
+    readonly property int panelRoom: width - railWidth - chatMinimum - (sidebar.visible ? sidebar.width : 0)
+    readonly property bool panelFloats: narrow || panelRoom < 280
     // at most this wide when it floats
     readonly property int floatingWidth: Math.min(340, width)
 
@@ -70,7 +75,7 @@ Item {
 
         // the open side panel's place, when there is room for it
         Item {
-            visible: panels.open && !view.narrow
+            visible: panels.open && !view.panelFloats
             Layout.fillHeight: true
             Layout.preferredWidth: panels.width
         }
@@ -126,6 +131,7 @@ Item {
         anchors.bottom: parent.bottom
         anchors.left: parent.left
         z: 2
+        maximum: view.width - view.railWidth - (view.narrow ? 0 : view.chatMinimum)
         onSettingsRequested: view.settingsRequested()
     }
     Shade {
@@ -135,7 +141,7 @@ Item {
         toRight: true
     }
 
-    // the open side panel: left of the rail, or at the window's right edge when it floats
+    // the open side panel: left of the rail, or at the right edge of a narrow window
     Item {
         id: panels
         readonly property bool open: changes.visible
@@ -150,11 +156,12 @@ Item {
             id: changes
             visible: Prefs.panel === "core/changes"
             height: parent.height
-            width: view.narrow ? view.floatingWidth : size
+            maximum: view.panelRoom
+            width: view.panelFloats ? view.floatingWidth : size
         }
     }
     Shade {
-        visible: panels.open && view.narrow
+        visible: panels.open && view.panelFloats
         anchors.right: panels.left
         z: 2
         toRight: false

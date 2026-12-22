@@ -169,6 +169,8 @@ Item {
         }
 
         Row {
+            // left out where the chat is narrower than this line: it would widen the composer
+            visible: implicitWidth <= column.width
             Layout.alignment: Qt.AlignHCenter
             spacing: 4
             Kbd { text: "Enter" }

@@ -78,8 +78,8 @@ QString relativeTime(double ms, double now);
 // Today, Yesterday, This week, or the month, for grouping the chat list.
 QString dayGroup(double ms, const QDateTime &now);
 
-// Keeps a resized width inside the window: at least min, and leaving room for the chat.
-int clampWidth(double width, int min, int windowWidth);
+// Keeps a dragged width in its limits; where there is less room than min, it stays at min.
+int clampWidth(double width, int min, int max);
 
 // A free path for `name` in `dir`: the name itself, or the name with " (2)", " (3)", … added.
 QString freePath(const QString &dir, const QString &name);

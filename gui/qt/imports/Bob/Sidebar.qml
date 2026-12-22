@@ -9,6 +9,8 @@ Rectangle {
 
     signal settingsRequested()
 
+    property alias maximum: splitter.maximum
+
     width: splitter.size
     color: Theme.surface2
 

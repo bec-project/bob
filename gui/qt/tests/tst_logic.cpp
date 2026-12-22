@@ -295,11 +295,11 @@ void TestLogic::numbersADownloadThatExists()
 
 void TestLogic::keepsADraggedWidthInTheWindow()
 {
-    QCOMPARE(ChatLogic::clampWidth(500.4, 280, 1600), 500);
-    QCOMPARE(ChatLogic::clampWidth(100, 280, 1600), 280);
-    QCOMPARE(ChatLogic::clampWidth(1500, 280, 1600), 1120);
-    // a window too narrow for both still keeps the minimum
-    QCOMPARE(ChatLogic::clampWidth(400, 280, 600), 280);
+    QCOMPARE(ChatLogic::clampWidth(500.4, 280, 1120), 500);
+    QCOMPARE(ChatLogic::clampWidth(100, 280, 1120), 280);
+    QCOMPARE(ChatLogic::clampWidth(1500, 280, 1120), 1120);
+    // where there is less room than that, it keeps the minimum
+    QCOMPARE(ChatLogic::clampWidth(400, 280, 120), 280);
 }
 
 // ---------- what the thread shows ----------

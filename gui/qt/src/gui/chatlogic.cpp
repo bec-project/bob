@@ -373,9 +373,9 @@ QString dayGroup(double ms, const QDateTime &now)
     return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms)).date(), QStringLiteral("MMMM yyyy"));
 }
 
-int clampWidth(double width, int min, int windowWidth)
+int clampWidth(double width, int min, int max)
 {
-    return int(std::round(qMin(qMax(width, double(min)), double(qMax(min, windowWidth - 480)))));
+    return int(std::round(qMin(qMax(width, double(min)), double(qMax(min, max)))));
 }
 
 QString freePath(const QString &dir, const QString &name)

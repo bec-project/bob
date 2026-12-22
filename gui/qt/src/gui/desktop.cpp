@@ -81,9 +81,9 @@ QString Desktop::relativeTime(double ms) const
     return ChatLogic::relativeTime(ms, double(QDateTime::currentMSecsSinceEpoch()));
 }
 
-int Desktop::clampWidth(double width, int min, int windowWidth) const
+int Desktop::clampWidth(double width, int min, int max) const
 {
-    return ChatLogic::clampWidth(width, min, windowWidth);
+    return ChatLogic::clampWidth(width, min, max);
 }
 
 QString Desktop::patchHtml(const QString &patch, const QString &addColor, const QString &deleteColor,

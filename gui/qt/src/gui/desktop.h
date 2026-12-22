@@ -33,7 +33,7 @@ public:
     Q_INVOKABLE QString formatDuration(double ms) const;
     Q_INVOKABLE QString formatCost(double cost) const;
     Q_INVOKABLE QString relativeTime(double ms) const;
-    Q_INVOKABLE int clampWidth(double width, int min, int windowWidth) const;
+    Q_INVOKABLE int clampWidth(double width, int min, int max) const;
     Q_INVOKABLE QString patchHtml(const QString &patch, const QString &addColor, const QString &deleteColor,
                                   const QString &hunkColor) const;
     // Reads a pasted connection: {url, password, ...}, or an empty map when it is none.
