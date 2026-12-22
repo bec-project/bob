@@ -45,7 +45,10 @@ bob-manager rejects any setting it does not know and names it.
   OpenCode configuration ([`opencode.json`](opencode.json), built into bob-manager) through
   `OPENCODE_CONFIG_CONTENT`, keyed by `provider.model`. Negative values are rejected.
 - **MCP:** use named tables such as `[mcp.bec_mcp]`; their keys become OpenCode server
-  names. Set `mcp.<name>.url` to an HTTP(S) MCP endpoint; the sandbox reaches it through
+  names and the start of their tools' names (`bec_mcp_<tool>`), so they can only have letters,
+  digits, `-` and `_`. Bob refuses `plan`, `doom`, `external` and `workflow`: allowing such a
+  server's tools would also allow a permission of OpenCode's own, such as `plan_enter`.
+  Set `mcp.<name>.url` to an HTTP(S) MCP endpoint; the sandbox reaches it through
   bob-manager, like the provider. Only HTTP(S) MCP servers are supported; remote OAuth is
   disabled.
   To launch a host HTTP MCP server automatically, set `host_command` (an argument array)

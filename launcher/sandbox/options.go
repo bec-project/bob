@@ -19,6 +19,13 @@ import (
 // pluginName is how GUIs name their plugins.
 var pluginName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
+// mcpServerName allows the characters that OpenCode keeps when it names a server's tools
+// "<server>_<tool>". It replaces any other one, and bob's rule for the server would miss the tools.
+var mcpServerName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// openCodePermissions are the pinned OpenCode's own permissions that a rule "<server>_*" can match.
+var openCodePermissions = []string{"doom_loop", "external_directory", "plan_enter", "plan_exit", "workflow_tool_approval"}
+
 // MCPServer configures an HTTP(S) MCP endpoint, optionally launched on the host.
 type MCPServer struct {
 	URL string
@@ -70,8 +77,13 @@ func (input Options) validate() error {
 		return err
 	}
 	for name, server := range input.MCPServers {
-		if strings.TrimSpace(name) == "" || strings.ContainsRune(name, '\x00') {
-			return errors.New("MCP server names must be nonempty and cannot contain NUL bytes")
+		if !mcpServerName.MatchString(name) {
+			return fmt.Errorf("mcp.%q: a server name can only have letters, digits, - and _", name)
+		}
+		for _, permission := range openCodePermissions {
+			if strings.HasPrefix(permission, name+"_") {
+				return fmt.Errorf("mcp.%s: choose another server name; allowing this server's tools would also allow OpenCode's own %s", name, permission)
+			}
 		}
 		if err := server.validate(); err != nil {
 			return fmt.Errorf("mcp.%s: %w", name, err)

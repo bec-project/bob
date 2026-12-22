@@ -70,9 +70,6 @@ func TestNamedMCPValidation(t *testing.T) {
 		name   string
 		server MCPServer
 	}{
-		{"", MCPServer{URL: "http://example.invalid/mcp"}},
-		{"  ", MCPServer{URL: "http://example.invalid/mcp"}},
-		{"bad\x00name", MCPServer{URL: "http://example.invalid/mcp"}},
 		{"bec_mcp", MCPServer{}},
 		{"bec_mcp", MCPServer{URL: "ftp://example.invalid/mcp"}},
 		{"bec_mcp", MCPServer{URL: "http://example.invalid/mcp", Plugin: "Bec"}},
@@ -95,6 +92,32 @@ func TestNamedMCPValidation(t *testing.T) {
 	input.MCPServers = map[string]MCPServer{"bec_mcp": {URL: "http://example.invalid/mcp", Plugin: "bec"}}
 	if err := input.validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMCPServerNames(t *testing.T) {
+	for name, want := range map[string]string{
+		"bec":       "",
+		"BEC-sim_2": "",
+		"planner":   "",
+		"":          "a server name can only have letters",
+		"  ":        "a server name can only have letters",
+		"bad\x00":   "a server name can only have letters",
+		"bec.sim":   "a server name can only have letters",
+		"bec sim":   "a server name can only have letters",
+		"*":         "a server name can only have letters",
+		"plan":      "plan_enter",
+		"doom":      "doom_loop",
+		"external":  "external_directory",
+		"workflow":  "workflow_tool_approval",
+	} {
+		input := DefaultOptions()
+		input.BaseURL = "http://example.invalid/v1"
+		input.MCPServers = map[string]MCPServer{name: {URL: "http://example.invalid/mcp"}}
+		err := input.validate()
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("server name %q: %v, want %q", name, err, want)
+		}
 	}
 }
 

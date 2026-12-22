@@ -39,7 +39,7 @@ model = "Qwen3.8-27B"
 # output_limit = 32768
 
 # Name each MCP through its table key; add more tables for additional servers.
-# The name is used unchanged in OpenCode's mcp configuration.
+# The name can only have letters, digits, - and _; OpenCode calls the server's tools <name>_<tool>.
 # [mcp.bec_mcp]
 # Required HTTP(S) MCP endpoint. The sandbox reaches this host and port only, through bob-manager.
 # localhost or 127.0.0.1 stands for this machine, so a server listening on 127.0.0.1 works.
