@@ -46,9 +46,9 @@ private slots:
     {
         const QByteArray json = "[{\"id\":1,\"result\":{}},{\"id\":2,\"result\":{\"a\":1}}]";
         QCOMPARE(findMcpResponse(json, "application/json", 2)->value("result").toObject().value("a").toInt(), 1);
-        const QByteArray stream = "event: message\ndata: {\"method\":\"x\"}\n\ndata: {\"id\":7,\n"
+        const QByteArray stream = "event: message\ndata: {\"id\":7,\"method\":\"ping\"}\n\ndata: {\"id\":7,\n"
                                   "data: \"result\":{}}\n\n";
-        QVERIFY(findMcpResponse(stream, "text/event-stream", 7));
+        QVERIFY(findMcpResponse(stream, "text/event-stream", 7)->contains("result"));
         QVERIFY(!findMcpResponse(stream, "text/event-stream", 8));
     }
 
@@ -59,6 +59,9 @@ private slots:
         QCOMPARE(mcpToolOutput("t", text, &error).toObject().value("summary").toString(), QString("s"));
         const QJsonObject plain{{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", "hello"}}}}};
         QCOMPARE(mcpToolOutput("t", plain, &error).toString(), QString("hello"));
+        const QJsonObject lines{{"content", QJsonArray{QJsonObject{{"type", "text"}, {"text", "one"}}, QJsonObject{{"type", "image"}},
+                                                       QJsonObject{{"type", "text"}, {"text", "two"}}}}};
+        QCOMPARE(mcpToolOutput("t", lines, &error).toString(), QString("one\ntwo"));
         const QJsonObject failed{{"isError", true}, {"content", QJsonArray()}};
         mcpToolOutput("bec_ping", failed, &error);
         QCOMPARE(error, QString("bec_ping failed"));

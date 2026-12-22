@@ -35,23 +35,24 @@ std::optional<QJsonObject> findMcpResponse(const QByteArray &body, const QString
             messages << document.object();
         }
     }
-    for (const QJsonValue &message : messages) {
-        const QJsonValue messageId = message.toObject().value(QStringLiteral("id"));
-        if (messageId.isDouble() && qint64(messageId.toDouble()) == id)
-            return message.toObject();
+    for (const QJsonValue &value : messages) {
+        const QJsonObject message = value.toObject();
+        const QJsonValue messageId = message.value(QStringLiteral("id"));
+        // the server numbers requests of its own, such as a ping, without regard to ours
+        if (!message.contains(QStringLiteral("method")) && messageId.isDouble() && qint64(messageId.toDouble()) == id)
+            return message;
     }
     return std::nullopt;
 }
 
 QJsonValue mcpToolOutput(const QString &tool, const QJsonObject &result, QString *error)
 {
-    QString text;
+    QStringList texts;
     for (const QJsonValue &content : result.value(QStringLiteral("content")).toArray()) {
-        if (content.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("text")) {
-            text = content.toObject().value(QStringLiteral("text")).toString();
-            break;
-        }
+        if (content.toObject().value(QStringLiteral("type")).toString() == QStringLiteral("text"))
+            texts << content.toObject().value(QStringLiteral("text")).toString();
     }
+    const QString text = texts.join(QLatin1Char('\n'));
     if (result.value(QStringLiteral("isError")).toBool()) {
         *error = text.isEmpty() ? QStringLiteral("%1 failed").arg(tool) : text;
         return {};
