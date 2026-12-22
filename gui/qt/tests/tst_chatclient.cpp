@@ -202,6 +202,48 @@ private slots:
         QVERIFY(failed.first().at(0).value<ApiError>().message.contains("/permission"));
     }
 
+    void keepsAnErrorUntilItsChatGoesOn()
+    {
+        auto chats = [](int updated) { return QJsonArray{QJsonObject{{"id", "ses_1"}, {"time", QJsonObject{{"updated", updated}}}}}; };
+        auto fails = [](const QString &message) {
+            return QJsonObject{{"sessionID", "ses_1"}, {"error", QJsonObject{{"data", QJsonObject{{"message", message}}}}}};
+        };
+        FakeOpencode server;
+        server.answers["GET /session"] = chats(1);
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        auto error = [&client] { return client.data().errors.value("ses_1"); };
+        server.push("session.error", fails("rate limited"));
+        QTRY_COMPARE_WITH_TIMEOUT(error(), QStringLiteral("rate limited"), 5000);
+
+        // an answer that fails while the lists load
+        server.delays["GET /question"] = 200;
+        server.asked = [&](const QString &request) {
+            if (request != "GET /question")
+                return;
+            server.push("session.status", {{"sessionID", "ses_1"}, {"status", QJsonObject{{"type", "busy"}}}});
+            server.push("session.error", fails("no such model"));
+            server.push("session.idle", {{"sessionID", "ses_1"}});
+        };
+        QSignalSpy changed(&client, &ChatClient::changed);
+        auto reload = [&] {
+            changed.clear();
+            server.dropStreams();
+            // every session: the lists are there
+            QTRY_VERIFY_WITH_TIMEOUT(!changed.isEmpty() && changed.last().at(0).toString().isEmpty(), 5000);
+        };
+        reload();
+        QCOMPARE(error(), QStringLiteral("no such model"));
+        server.asked = nullptr;
+        reload();
+        QCOMPARE(error(), QStringLiteral("no such model"));
+
+        // another window sent a prompt while the stream was down
+        server.answers["GET /session"] = chats(2);
+        reload();
+        QCOMPARE(error(), QString());
+    }
+
     void keepsAnAnswerThatArrivesWhileItsChatLoads()
     {
         FakeOpencode server;

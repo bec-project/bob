@@ -4,6 +4,7 @@
 #include "turns.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace {
 
@@ -272,10 +273,14 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
             return objects;
         };
         if (results->sessions) {
-            m_data.sessions.clear();
+            const QHash<QString, QJsonObject> before = std::exchange(m_data.sessions, {});
             m_data.parents.clear();
             for (const QJsonValue &session : results->sessions->toArray())
                 addSession(m_data, session.toObject());
+            // a chat that went on while the stream was down is past its last error
+            m_data.errors.removeIf([&](const auto &error) {
+                return updatedAt(before.value(error.key())) != updatedAt(m_data.sessions.value(error.key()));
+            });
         }
         if (results->status) {
             m_data.status.clear();

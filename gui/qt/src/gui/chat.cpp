@@ -397,7 +397,7 @@ void Chat::flush()
         QList<SessionListModel::Row> rows;
         for (const QJsonObject &session : sortedSessions(m_client->data().sessions)) {
             const QString id = str(session, "id");
-            const double updated = obj(session, "time").value(QStringLiteral("updated")).toDouble();
+            const double updated = updatedAt(session);
             rows << SessionListModel::Row{id,
                                           str(session, "title"),
                                           updated,

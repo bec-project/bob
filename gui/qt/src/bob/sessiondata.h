@@ -91,7 +91,7 @@ bool hasError(const QJsonObject &info);
 // Whether a step of an answer is over, however it ended.
 bool isOver(const QJsonObject &info);
 
-// Whether an event changes the sessions, their status, the permission requests or the questions.
+// Whether an event changes the sessions, their status or error, the permission requests or the questions.
 bool changesLists(const QJsonObject &event);
 // The session whose messages an event changes; empty when it changes none.
 QString messageSession(const QJsonObject &event);
@@ -104,6 +104,9 @@ void keepStreamedText(QList<MessageEntry> &loaded, const QList<MessageEntry> &be
 
 // What an error object says, for the user.
 QString errorText(const QJsonValue &error);
+
+// When a session last changed, in milliseconds.
+double updatedAt(const QJsonObject &session);
 
 // Sessions newest first.
 QList<QJsonObject> sortedSessions(const QHash<QString, QJsonObject> &sessions);

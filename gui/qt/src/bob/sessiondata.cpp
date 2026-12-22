@@ -119,14 +119,16 @@ QString errorText(const QJsonValue &error)
     return name.isEmpty() ? QStringLiteral("Unknown error") : name;
 }
 
+double updatedAt(const QJsonObject &session)
+{
+    return session.value(QStringLiteral("time")).toObject().value(QStringLiteral("updated")).toDouble();
+}
+
 QList<QJsonObject> sortedSessions(const QHash<QString, QJsonObject> &sessions)
 {
     QList<QJsonObject> list = sessions.values();
-    auto updated = [](const QJsonObject &session) {
-        return session.value(QStringLiteral("time")).toObject().value(QStringLiteral("updated")).toDouble();
-    };
-    std::sort(list.begin(), list.end(), [&](const QJsonObject &a, const QJsonObject &b) {
-        const double ua = updated(a), ub = updated(b);
+    std::sort(list.begin(), list.end(), [](const QJsonObject &a, const QJsonObject &b) {
+        const double ua = updatedAt(a), ub = updatedAt(b);
         return ua != ub ? ua > ub : str(a, "id") > str(b, "id");
     });
     return list;
@@ -293,7 +295,7 @@ bool changesLists(const QJsonObject &event)
 {
     const QString type = str(event, "type");
     return type.startsWith(QStringLiteral("permission.")) || type.startsWith(QStringLiteral("question."))
-        || (type.startsWith(QStringLiteral("session.")) && type != QStringLiteral("session.error"));
+        || type.startsWith(QStringLiteral("session."));
 }
 
 QString messageSession(const QJsonObject &event)
