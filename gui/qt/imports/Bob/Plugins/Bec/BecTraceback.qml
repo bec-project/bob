@@ -43,7 +43,7 @@ ColumnLayout {
                 color: Theme.text
                 text: frame.modelData["function"]
                 opacity: frame.modelData.code ? 1 : 0.6
-                onToggled: if (frame.modelData.code) frame.open = !frame.open
+                onClicked: if (frame.modelData.code) frame.open = !frame.open
                 Text {
                     Layout.fillWidth: true
                     text: frame.modelData.where

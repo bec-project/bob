@@ -422,23 +422,31 @@ ColumnLayout {
 
     Repeater {
         model: view.card.links
-        delegate: Rectangle {
+        delegate: BaseButton {
             id: link
             required property var modelData
             Layout.fillWidth: true
-            implicitHeight: linkColumn.implicitHeight + 16
-            radius: Theme.radiusSmall
-            color: "transparent"
-            border.color: linkHover.hovered && modelData.url ? Theme.accent : Theme.border
-            ColumnLayout {
-                id: linkColumn
-                x: 10
-                y: 8
-                width: parent.width - 20
+            horizontalPadding: 10
+            verticalPadding: 8
+            enabled: !!modelData.url
+            text: modelData.title
+            onClicked: Desktop.openExternal(modelData.url)
+            HoverHandler {
+                cursorShape: link.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+            background: Rectangle {
+                radius: Theme.radiusSmall
+                color: "transparent"
+                border.color: link.hovered && link.enabled ? Theme.accent : Theme.border
+                FocusRing {
+                    visible: link.visualFocus
+                }
+            }
+            contentItem: ColumnLayout {
                 spacing: 2
                 Text {
                     Layout.fillWidth: true
-                    text: link.modelData.title
+                    text: link.text
                     textFormat: Text.PlainText
                     color: Theme.accentText
                     font.weight: Font.Medium
@@ -462,14 +470,6 @@ ColumnLayout {
                     font.pixelSize: 12
                     wrapMode: Text.Wrap
                 }
-            }
-            HoverHandler {
-                id: linkHover
-                cursorShape: link.modelData.url ? Qt.PointingHandCursor : Qt.ArrowCursor
-            }
-            TapHandler {
-                enabled: !!link.modelData.url
-                onTapped: Desktop.openExternal(link.modelData.url)
             }
         }
     }

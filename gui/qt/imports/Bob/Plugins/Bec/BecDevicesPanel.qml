@@ -151,17 +151,35 @@ Item {
             model: panel.shown.length
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
+            // one stop for Tab: the arrows go through the devices, Enter reads one
+            activeFocusOnTab: true
+            highlightMoveDuration: 0
+            Keys.onReturnPressed: currentItem?.toggle()
+            Keys.onEnterPressed: currentItem?.toggle()
             delegate: ColumnLayout {
                 id: row
                 required property int index
                 readonly property var info: panel.shown[index] ?? { name: "" }
                 readonly property bool open: panel.selected !== "" && panel.selected === info.name
+                function toggle() {
+                    if (open)
+                        panel.selected = ""
+                    else
+                        panel.read(info.name)
+                }
                 width: list.width
                 spacing: 0
                 Rectangle {
                     Layout.fillWidth: true
                     implicitHeight: 30
                     color: row.open ? Theme.accentSoft : rowHover.hovered ? Theme.surface2 : "transparent"
+                    Accessible.role: Accessible.ListItem
+                    Accessible.name: row.info.name
+                    Accessible.onPressAction: row.toggle()
+                    FocusRing {
+                        anchors.margins: 1
+                        visible: row.ListView.isCurrentItem && row.ListView.view.activeFocus
+                    }
                     RowLayout {
                         anchors.fill: parent
                         anchors.leftMargin: 12
@@ -191,7 +209,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                     }
                     TapHandler {
-                        onTapped: row.open ? panel.selected = "" : panel.read(row.info.name)
+                        onTapped: row.toggle()
                     }
                     ToolTip.visible: rowHover.hovered && !!row.info.device_class
                     ToolTip.text: row.info.device_class ?? ""
