@@ -251,8 +251,9 @@ rules `"*": "deny"` and `"<server>_*": "allow"` for each MCP server, so OpenCode
 offer the model its shell, file, search, web or task tools. Project configuration and unapproved
 plugins are disabled, and the read-only policy home prevents discovery of persisted agents,
 tools or plugins. Stored provider authentication cannot introduce remote configuration. Before
-returning a connection to any client, bob also checks OpenCode's effective configuration and
-every agent's native-tool permissions; unexpected policy overrides fail startup. Existing session
+returning a connection to any client, bob also checks OpenCode's effective configuration, and
+that every agent's rules end by denying everything but the MCP servers' tools, whatever tools
+OpenCode has; unexpected policy overrides fail startup. Existing session
 permissions are also inspected through the supported global session API. Legacy native-tool grants
 are overridden with a final deny-all/MCP-only ruleset, preserving messages and titles; repeated
 starts do not append duplicate rules. A session rooted inside writable cache/data/state is refused.

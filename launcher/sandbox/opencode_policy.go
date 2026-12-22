@@ -12,7 +12,6 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"regexp"
 	"runtime"
 	"strings"
 	"time"
@@ -142,7 +141,7 @@ func verifyOpenCodePolicy(parent context.Context, connection Connection, options
 	if err := readOpenCodePolicy(ctx, client, connection, "/agent", &agents); err != nil {
 		return err
 	}
-	if err := checkOpenCodeAgents(agents); err != nil {
+	if err := checkOpenCodeAgents(agents, options.MCPServers); err != nil {
 		return err
 	}
 	return normalizeOpenCodeSessionPolicies(ctx, client, connection, options)
@@ -225,7 +224,7 @@ func normalizeOpenCodeSessionPolicies(ctx context.Context, client *http.Client, 
 			}
 		}
 		merged := append(append([]openCodePermissionRule(nil), rules...), session.Permission...)
-		if checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: merged}}) == nil {
+		if checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: merged}}, options.MCPServers) == nil {
 			continue
 		}
 		// The supported PATCH endpoint appends permissions; an empty list cannot clear old
@@ -323,41 +322,35 @@ func checkOpenCodeConfig(config openCodeEffectiveConfig, options resolvedOptions
 	return nil
 }
 
-func checkOpenCodeAgents(agents []openCodeEffectiveAgent) error {
+// checkOpenCodeAgents requires a denial of everything in each agent's rules, and after it no
+// allowance but the MCP servers' tools. OpenCode's last matching rule wins, so this covers its own
+// tools without knowing them. OpenCode itself ends the rules with an allowance to read cut tool
+// output outside the working directory (external_directory), which only its denied file tools use.
+func checkOpenCodeAgents(agents []openCodeEffectiveAgent, servers map[string]MCPServer) error {
 	if len(agents) == 0 {
 		return errors.New("OpenCode returned no effective agents")
 	}
 	for _, agent := range agents {
-		// These are the native tool permissions in the pinned OpenCode release. For each one,
-		// a final universal denial must override every earlier pattern-specific permission.
-		for _, native := range []string{"invalid", "bash", "read", "edit", "glob", "grep", "task", "webfetch", "websearch", "skill", "lsp", "todowrite", "question", "plan_enter", "plan_exit"} {
-			denied := false
-			for _, rule := range agent.Permission {
-				if !openCodePermissionMatches(native, rule.Permission) {
-					continue
-				}
-				if rule.Action != "deny" {
-					denied = false
-				} else if rule.Pattern == "*" {
-					denied = true
-				}
+		denied := false
+		for _, rule := range agent.Permission {
+			if rule.Action == "deny" {
+				denied = denied || rule.Permission == "*" && rule.Pattern == "*"
+			} else if rule.Permission != "external_directory" && !isMCPToolPermission(rule.Permission, servers) {
+				denied = false
 			}
-			if !denied {
-				return errors.New("an effective OpenCode agent permits a native tool")
-			}
+		}
+		if !denied {
+			return errors.New("an effective OpenCode agent permits more than the MCP servers' tools")
 		}
 	}
 	return nil
 }
 
-// OpenCode's wildcard matcher treats only * and ? as wildcards; unlike filepath.Match, square
-// brackets are literal. Permission names have no directory or command-pattern semantics.
-func openCodePermissionMatches(name, pattern string) bool {
-	if pattern == "*" || pattern == name {
-		return true
+func isMCPToolPermission(permission string, servers map[string]MCPServer) bool {
+	for name := range servers {
+		if strings.HasPrefix(permission, name+"_") {
+			return true
+		}
 	}
-	pattern = regexp.QuoteMeta(strings.ReplaceAll(pattern, "\\", "/"))
-	pattern = strings.ReplaceAll(strings.ReplaceAll(pattern, `\*`, ".*"), `\?`, ".")
-	matched, _ := regexp.MatchString("(?s)^"+pattern+"$", name)
-	return matched
+	return false
 }
