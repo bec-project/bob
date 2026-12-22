@@ -73,7 +73,6 @@ RequestCard {
             visible: card.request.always.length > 0
             text: qsTr("Always allow")
             enabled: !card.answering
-            tip: qsTr("Always allow: %1").arg(card.request.always.join(", "))
             onClicked: Chat.replyPermission(card.request.id, "always")
         }
         AppButton {
@@ -90,5 +89,17 @@ RequestCard {
             font.pixelSize: 12
             elide: Text.ElideRight
         }
+    }
+    Text {
+        visible: card.request.always.length > 0
+        Layout.fillWidth: true
+        text: card.request.always.includes("*")
+            ? qsTr("“Always allow” covers every later %1 request, in all chats, until bob stops.").arg(card.request.permission)
+            : qsTr("“Always allow” covers later %1 requests for %2, in all chats, until bob stops.").arg(card.request.permission)
+                .arg(card.request.always.join(", "))
+        textFormat: Text.PlainText
+        color: Theme.text3
+        font.pixelSize: 12
+        wrapMode: Text.Wrap
     }
 }
