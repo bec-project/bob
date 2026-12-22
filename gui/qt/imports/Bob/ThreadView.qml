@@ -2,39 +2,53 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Bob.Backend
 
-// The open chat. It stays at the newest message while the answer grows, unless the user scrolled
-// up; then "Latest" brings it back.
+// The open chat. It follows the newest message while the answer grows, until the user scrolls up;
+// scrolling back down to the end, or "Latest", follows it again.
 Item {
     id: thread
 
-    // follow new content: true until the user scrolls away from the end
-    property bool pinned: true
-    property bool autoScrolling: false
+    property bool following: true
 
-    function toEnd() {
-        autoScrolling = true
-        list.positionViewAtEnd()
-        autoScrolling = false
+    function follow() {
+        if (following && !list.scrolling)
+            list.positionViewAtEnd()
     }
 
     // another chat opens at its end
     readonly property string sessionId: Chat.currentId
     onSessionIdChanged: {
-        pinned = true
-        Qt.callLater(toEnd)
+        following = true
+        Qt.callLater(follow)
     }
 
     ListView {
         id: list
+
+        // the user moves the chat: with the wheel, a touchpad, by dragging it or its scroll bar
+        readonly property bool scrolling: moving || bar.pressed
+        property real scrolledFrom: 0
+
+        function toEnd() {
+            return originY + contentHeight - height - contentY
+        }
+
+        function scrolled() {
+            if (scrolling)
+                return
+            const left = toEnd()
+            thread.following = left < 1 || (left < scrolledFrom && left < 80)
+            thread.follow()
+        }
+
         anchors.fill: parent
         model: Chat.thread
         clip: true
         topMargin: 20
-        bottomMargin: 32
         cacheBuffer: 1600
         boundsBehavior: Flickable.StopAtBounds
         reuseItems: false
-        ScrollBar.vertical: ScrollBar {}
+        ScrollBar.vertical: ScrollBar { id: bar }
+        footer: Item { implicitHeight: 32 }
 
         delegate: Item {
             id: slot
@@ -57,20 +71,20 @@ Item {
             }
         }
 
-        onContentHeightChanged: if (thread.pinned) Qt.callLater(thread.toEnd)
-        onHeightChanged: if (thread.pinned) Qt.callLater(thread.toEnd)
-        onCountChanged: if (thread.pinned) Qt.callLater(thread.toEnd)
-        onContentYChanged: {
-            if (thread.autoScrolling)
-                return
-            const end = list.originY + list.contentHeight + list.bottomMargin - list.height
-            thread.pinned = end - list.contentY < 80
+        onContentHeightChanged: Qt.callLater(thread.follow)
+        onHeightChanged: Qt.callLater(thread.follow)
+        onCountChanged: Qt.callLater(thread.follow)
+        onScrollingChanged: {
+            if (scrolling)
+                scrolledFrom = toEnd()
+            else
+                Qt.callLater(scrolled)
         }
     }
 
     AppButton {
         id: latest
-        visible: !thread.pinned && !list.atYEnd
+        visible: !thread.following && !list.atYEnd
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 12
@@ -78,8 +92,8 @@ Item {
         iconName: "down"
         small: true
         onClicked: {
-            thread.pinned = true
-            thread.toEnd()
+            thread.following = true
+            thread.follow()
         }
         background: Rectangle {
             radius: 13
