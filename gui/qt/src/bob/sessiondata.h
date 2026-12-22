@@ -64,6 +64,15 @@ struct EventEffect
 // Applies one server event.
 EventEffect applyEvent(SessionData &data, const QJsonObject &event);
 
+// Whether an event changes the sessions, their status, the permission requests or the questions.
+bool changesLists(const QJsonObject &event);
+// The session whose messages an event changes; empty when it changes none.
+QString messageSession(const QJsonObject &event);
+
+// Gives messages just loaded the text their running parts had before: OpenCode sends that text in
+// deltas and stores it only when the part ends.
+void keepStreamedText(QList<MessageEntry> &loaded, const QList<MessageEntry> &before);
+
 // What an error object says, for the user.
 QString errorText(const QJsonValue &error);
 

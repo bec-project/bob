@@ -8,9 +8,11 @@
 #include <QJsonObject>
 #include <QObject>
 #include <QPointer>
+#include <QSet>
 #include <QTimer>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 class EventStream;
@@ -30,8 +32,8 @@ public:
     explicit ChatClient(QObject *parent = nullptr);
     ~ChatClient() override;
 
-    // Connects to the OpenCode server of this connection (url, password, ...) and loads what it
-    // knows; `opened` or `openFailed` says how that ended, then the event stream keeps it current.
+    // Connects to the OpenCode server of this connection (url, password, ...), follows its events
+    // and loads what it knows; `opened` or `openFailed` says how that ended.
     void open(const QJsonObject &connection);
     // Stops talking to the server and forgets everything it said.
     void close();
@@ -44,12 +46,12 @@ public:
     QString stream() const { return m_stream; }
     QString streamDetail() const { return m_streamDetail; }
     const SessionData &data() const { return m_data; }
-    bool isLoading(const QString &sessionID) const { return m_loading.value(sessionID); }
+    bool isLoading(const QString &sessionID) const { return m_loading.contains(sessionID); }
     const QJsonArray &providers() const { return m_providers; }
     ModelRef defaultModel() const { return m_defaultModel; }
     const QJsonArray &agents() const { return m_agents; }
     QString defaultAgent() const { return m_defaultAgent; }
-    // OpenCode's status of each MCP server, by name
+    // OpenCode's status of each MCP server, by name; empty until OpenCode has tried them all
     const QJsonObject &mcpStatus() const { return m_mcpStatus; }
     // What OpenCode knows of a model (limits, variants), or {}
     QJsonObject model(const ModelRef &ref) const;
@@ -81,7 +83,7 @@ public:
     bool reconnectMcp(const QString &name, Done done);
 
 signals:
-    // Connected: models, agents, MCP servers and the session list are loaded.
+    // Connected: models, agents and the session list are loaded, and events keep them current.
     void opened();
     void openFailed(const QString &error);
     // The server no longer accepts the password; the connection is closed.
@@ -95,12 +97,35 @@ signals:
     void failed(const ApiError &error);
 
 private:
+    // The events since the stream last opened, kept while something loads: the server may have put
+    // the answer together before them, so they are applied to it again.
+    struct EventLog
+    {
+        QList<QJsonObject> events;
+        int loads = 0;
+    };
+    struct Load
+    {
+        std::shared_ptr<EventLog> log;
+        qsizetype from = 0;
+    };
+
     void stop();
+    void giveUp(const QString &error);
+    // Loads what no event changes, then follows the events.
+    void loadSetup();
+    void followEvents();
     void onEvent(const QJsonObject &event);
+    Load beginLoad();
+    // The events since the load began, or nothing when the stream dropped and opened again
+    // meanwhile: the answer may lack what happened in between, and everything is loaded anew.
+    std::optional<QList<QJsonObject>> endLoad(const Load &load);
     void loadChanges(const QString &sessionID);
     void resync(const QString &sessionID);
     void refreshMcp();
-    void refreshLists(std::function<void(bool ok, QString error)> done);
+    // Loads the lists events keep current; one that fails stays as it was. `ok` says whether the
+    // sessions were loaded, `error` what failed first.
+    void refreshLists(std::function<void(bool ok, const QString &error)> done);
     // Runs `done` for a request of this connection only, never for one a reconnect replaced.
     ApiCallback guarded(std::function<void(const QJsonValue &, const std::optional<ApiError> &)> done);
     bool current(const OpencodeApi *api) const { return api && api == m_api; }
@@ -112,8 +137,12 @@ private:
     QString m_stream = QStringLiteral("closed");
     QString m_streamDetail;
 
+    // opened() was emitted
+    bool m_ready = false;
+    std::shared_ptr<EventLog> m_log = std::make_shared<EventLog>();
+
     SessionData m_data;
-    QHash<QString, bool> m_loading;
+    QSet<QString> m_loading;
     QString m_focus;
     QJsonArray m_providers;
     ModelRef m_defaultModel;

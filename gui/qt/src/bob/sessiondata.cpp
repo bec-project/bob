@@ -33,6 +33,11 @@ qsizetype indexOfPart(const QList<QJsonObject> &parts, const QString &id)
     return -1;
 }
 
+bool hasEnded(const QJsonObject &part)
+{
+    return part.value(QStringLiteral("time")).toObject().contains(QStringLiteral("end"));
+}
+
 }  // namespace
 
 QString errorText(const QJsonValue &error)
@@ -147,7 +152,7 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
         auto list = data.messages.find(sessionID);
         if (list == data.messages.end())
             return effect;
-        // a part that arrives before its message waits for message.updated, which carries it again
+        // OpenCode sends a message before its parts
         const qsizetype index = indexOfMessage(*list, str(part, "messageID"));
         if (index == -1)
             return effect;
@@ -171,7 +176,8 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
             return effect;
         QList<QJsonObject> &parts = (*list)[index].parts;
         const qsizetype partIndex = indexOfPart(parts, str(properties, "partID"));
-        if (partIndex == -1)
+        // a part that has ended was stored, and so loaded, with all of its text
+        if (partIndex == -1 || hasEnded(parts[partIndex]))
             return effect;
         const QString field = str(properties, "field");
         const QJsonValue current = parts[partIndex].value(field);
@@ -219,4 +225,44 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
         effect.areas = EventEffect::Todos;
     }
     return effect;
+}
+
+bool changesLists(const QJsonObject &event)
+{
+    const QString type = str(event, "type");
+    return type.startsWith(QStringLiteral("permission.")) || type.startsWith(QStringLiteral("question."))
+        || (type.startsWith(QStringLiteral("session.")) && type != QStringLiteral("session.error"));
+}
+
+QString messageSession(const QJsonObject &event)
+{
+    if (!str(event, "type").startsWith(QStringLiteral("message.")))
+        return {};
+    const QJsonObject properties = event.value(QStringLiteral("properties")).toObject();
+    for (const char *key : {"info", "part"}) {
+        const QString id = str(properties.value(QLatin1String(key)).toObject(), "sessionID");
+        if (!id.isEmpty())
+            return id;
+    }
+    return str(properties, "sessionID");
+}
+
+void keepStreamedText(QList<MessageEntry> &loaded, const QList<MessageEntry> &before)
+{
+    for (MessageEntry &entry : loaded) {
+        for (QJsonObject &part : entry.parts) {
+            const QString type = str(part, "type");
+            if (hasEnded(part) || (type != QStringLiteral("text") && type != QStringLiteral("reasoning")))
+                continue;
+            const qsizetype index = indexOfMessage(before, entry.id());
+            if (index == -1)
+                continue;
+            const qsizetype partIndex = indexOfPart(before[index].parts, str(part, "id"));
+            if (partIndex == -1)
+                continue;
+            const QString text = str(before[index].parts[partIndex], "text");
+            if (text.size() > str(part, "text").size())
+                part.insert(QStringLiteral("text"), text);
+        }
+    }
 }
