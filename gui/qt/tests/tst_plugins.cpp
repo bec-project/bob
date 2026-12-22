@@ -120,6 +120,25 @@ private slots:
         QVERIFY2(error.contains("join bob first"), qPrintable(error));
     }
 
+    void callsNoServerOfAnotherBob()
+    {
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.4.0"));
+        // the app holds bob-1 while the chat goes to a bob connected by hand, with a "bec" of its own
+        FakeMcpServer other;
+        QJsonObject connection = m_opencode->connection();
+        connection.insert("mcpServers", QJsonObject{{"bec", QJsonObject{{"url", other.url()}, {"plugin", "bec"}}}});
+        m_mcp->methods.clear();
+        m_chat->connectTo(connection.toVariantMap());
+        QTRY_COMPARE(m_chat->phase(), QStringLiteral("ready"));
+        McpServer *server = m_plugins->server(QStringLiteral("bec"));
+        QCOMPARE(server->url(), other.url());
+        QString error;
+        server->callTool(QStringLiteral("structured"), {}, 0, [&](const QJsonValue &, const QString &failed) { error = failed; });
+        QVERIFY2(error.contains("another bec"), qPrintable(error));
+        QCOMPARE(m_mcp->methods + other.methods, QStringList());
+        QVERIFY(m_plugins->versions().isEmpty());
+    }
+
     void answersCallsUnderWayWhenTheTokenChanges()
     {
         McpServer *server = m_plugins->server(QStringLiteral("bec"));

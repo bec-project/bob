@@ -93,8 +93,8 @@ calls and approvals of that server's tools, and MCP calls to that server alone. 
 Plugins lists every instance, as "<plugin> · <server>", with a switch (on until you switch it
 off) and the plugin's own settings; a plugin name the app does not have is listed there too.
 Instances come from the chat's connection, so they stay while bob is lost; their calls reach only
-the MCP servers of the bob this app holds, and fail with "join bob first" otherwise. A bob
-connected by hand names no MCP servers, so it gets no plugins.
+the MCP servers of the bob this app holds, and fail otherwise. A bob connected by hand gets the
+plugins of the MCP servers its pasted connection names, which then only draw its tool calls.
 
 The app also asks each MCP server of the bob it holds for its version (the `serverInfo` of MCP's
 `initialize`) whenever OpenCode reports it connected, and shows it on the chip and in Settings.

@@ -66,8 +66,6 @@ private:
     QJSEngine *m_engine;
     Plugins *m_plugins;
     QPointer<McpClient> m_client;
-    // where m_client calls: the server's URL in the held bob's connection
-    QString m_clientUrl;
 };
 
 // Calls a function a plugin's QML gave, and logs what it throws: QJSValue only returns it.

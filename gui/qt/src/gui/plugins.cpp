@@ -5,6 +5,8 @@
 #include "mcpclient.h"
 #include "prefs.h"
 
+#include <QDebug>
+
 namespace {
 Plugins *instance = nullptr;
 }
@@ -66,14 +68,15 @@ McpClient *McpServer::client(QString *error)
     const QString url = m_plugins->heldUrl(m_name, error);
     if (url.isEmpty())
         return nullptr;
-    if (m_clientUrl != url)
-        dropClient(tr("bob.toml has another %1 now").arg(m_name));
+    if (url != m_url) {
+        *error = tr("the bob this app holds has another %1").arg(m_name);
+        return nullptr;
+    }
     if (!m_client) {
         const auto target = McpClient::loopbackTarget(url, error);
         if (!target)
             return nullptr;
         m_client = new McpClient(*target, m_token, this);
-        m_clientUrl = url;
     }
     return m_client;
 }
