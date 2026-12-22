@@ -3,7 +3,7 @@
 Report cards, panels and scan approvals for the BEC MCP server, as a plugin of bob's Qt app (see
 [Plugins](../../../../README.md#plugins)).
 
-Enable it for a BEC MCP server in bob.toml, with any server name:
+Enable it for a BEC MCP server in bob.toml, under any name of letters, digits, `-` and `_`:
 
 ```toml
 [mcp.bec_mcp]
@@ -28,16 +28,16 @@ only, and Settings → Plugins has a switch for it ("BEC · bec_mcp").
   - *Queue and scans*: the queue every 5 s and the last scans. *Resume*, *Halt* and *Abort* appear
     only when this server offers `bec_queue_control` (a DEV-mode server), and each asks first.
 - **Scan approvals**: when OpenCode asks before a BEC write tool runs, the app shows an approval
-  card. OpenCode asks only where a permission rule says so, and bob's image ships none, so add one
-  to OpenCode's configuration, for example `"permission": {"*bec_run_scan": "ask"}`. For
-  `bec_run_scan` the card shows the call as you would type it, `scans.line_scan(dev.samx, -1, 1,
-  relative=True, steps=10)`, keyword arguments in alphabetical order; *Allow once* runs exactly
-  that. A request that is not a plain scan call, for example one with an argument the card does
-  not know, shows as it was sent instead. The card cannot edit the call: a write from the app
-  next to the agent's own could run a scan twice, so changed scans wait for approvals that the
-  MCP server itself enforces.
+  card. OpenCode asks only where its permission rules say so, for example
+  `"permission": {"*bec_run_scan": "ask"}`; the rules bob starts it with let every tool of the MCP
+  servers run without asking. For `bec_run_scan` the card shows the call as you would type it,
+  `scans.line_scan(dev.samx, -1, 1, relative=True, steps=10)`, keyword arguments in alphabetical
+  order; *Allow once* runs exactly that. A request that is not a plain scan call, for example one
+  with an argument the card does not know, shows as it was sent instead. The card cannot edit the
+  call: a write from the app next to the agent's own could run a scan twice, so changed scans wait
+  for approvals that the MCP server itself enforces.
 
-To try scan approvals and queue controls without a beamline, run
+To try scans and queue controls without a beamline, run
 [`fake_bec_dev_mcp.py`](fake_bec_dev_mcp.py) and add it to bob.toml as a second server with
 `plugin = "bec"`: it answers `bec_run_scan` and `bec_queue_control` like a DEV-mode server and
 only prints what it was asked.
@@ -52,6 +52,7 @@ window's lifetime only).
 | `becserver.cpp`, `becserver.h` | `BecServer` (C++): calls to the instance's server, and its tool list |
 | `BecCard.qml`, `BecIncidents.qml`, `BecLogRecords.qml`, `BecTraceback.qml`, `BecCodeLines.qml` | The views that draw the cards |
 | `BecDevicesPanel.qml`, `BecIncidentsPanel.qml`, `BecQueuePanel.qml` | The panels |
+| `BecSettings.qml` | The instance's settings: its server's token |
 | `designer/` | Stand-ins for `BecCards` and `BecServer`, for Qt Design Studio (named in `qmldir`) |
 | `fixtures/` | Recorded tool results for the card tests (`gui/qt/tests/tst_bec.cpp`) |
 | `fake_bec_dev_mcp.py` | Stand-in DEV-mode BEC MCP server for trying write paths |
