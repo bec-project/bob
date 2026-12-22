@@ -455,10 +455,10 @@ QString progress(const QJsonObject &running)
 void queueCard(Card &card, const QJsonObject &data)
 {
     QJsonArray rows;
-    const auto add = [&rows](const QString &queue, const QJsonValue &scan, const QJsonValue &request, const QJsonValue &status,
+    const auto add = [&rows](const QString &queue, const QJsonValue &scan, const QJsonValue &request, const QJsonObject &status,
                              const QString &note) {
         rows.append(QJsonArray{cell(scan), cell(text(request) + (queue == QLatin1String("primary") ? QString() : " (" + queue + ")")),
-                               cell(status, toneFor(status)), cell(note)});
+                               status, cell(note)});
     };
     const QJsonObject running = object(data.value("running"));
     const QJsonObject queues = object(data.value("queues"));
@@ -486,14 +486,25 @@ void queueCard(Card &card, const QJsonObject &data)
                     note = str(orElse(request.value("args"), QString()));
                 if (!locks.isEmpty())
                     note += (note.isEmpty() ? "waits for " : " · waits for ") + text(locks);
-                add(it.key(), request.value("scan_number"), request.value("request"), item.value("status"), note);
+                add(it.key(), request.value("scan_number"), request.value("request"),
+                    cell(item.value("status"), toneFor(item.value("status"))), note);
             }
         }
     }
     for (const QJsonValue &entry : array(data.value("history"))) {
         const QJsonObject item = entry.toObject();
-        add(str(item.value("queue")), item.value("scan_numbers"), item.value("requests"), item.value("status"),
-            str(orElse(item.value("reason"), QString())));
+        QStringList notes;
+        if (truthy(item.value("reason")))
+            notes << str(item.value("reason"));
+        // BEC records a plain move as COMPLETED whatever became of its motors
+        const QJsonObject failed = object(item.value("failed_devices"));
+        for (auto it = failed.begin(); it != failed.end(); ++it)
+            notes << it.key() + ": " + str(it.value());
+        QString tone = toneFor(item.value("status"));
+        if (!failed.isEmpty() && tone == QStringLiteral("ok"))
+            tone = QStringLiteral("warn");
+        add(str(item.value("queue")), item.value("scan_numbers"), item.value("requests"), cell(item.value("status"), tone),
+            notes.join(" · "));
     }
     if (!rows.isEmpty())
         card.insert("table", table({"Scan #", "Request", "Status", "Note"}, rows,

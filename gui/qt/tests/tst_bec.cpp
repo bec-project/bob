@@ -168,6 +168,19 @@ private slots:
         QCOMPARE(queue.value("table").toObject().value("note").toString(), QString("13 more waiting"));
     }
 
+    void showsMovesThatDidNotFinish()
+    {
+        const QJsonObject queue = buildCard("bec_queue", json(R"({"summary": "s", "data": {"queues": {}, "running": null, "history": [
+            {"status": "COMPLETED", "reason": null, "queue": "primary", "requests": ["mv"], "scan_numbers": [],
+             "failed_devices": {"samx": "LimitError: position=100", "samy": "no reason given"}},
+            {"status": "STOPPED", "reason": "user", "queue": "primary", "requests": ["mv"], "scan_numbers": [],
+             "failed_devices": {"samx": "DeviceStopped"}}]}})"));
+        QCOMPARE(row(queue, 0).last(), QString("samx: LimitError: position=100 · samy: no reason given"));
+        QCOMPARE(row(queue, 0, "tone").at(2), QString("warn"));
+        QCOMPARE(row(queue, 1).last(), QString("user · samx: DeviceStopped"));
+        QCOMPARE(row(queue, 1, "tone").at(2), QString("error"));
+    }
+
     void showsBeamlineStatesAndTheInterlock()
     {
         const QJsonObject states = card("bec_beamline_states", "bec_beamline_states_tripped");
