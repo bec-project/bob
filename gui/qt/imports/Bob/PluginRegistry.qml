@@ -83,11 +83,6 @@ QtObject {
             for (const name in registry.contexts)
                 registry.contexts[name].settings = Plugins.settings(name)
         }
-        function onServersChanged() {
-            for (const name in registry.contexts)
-                registry.contexts[name].destroy()
-            registry.contexts = {}
-        }
     }
 
     // What an instance's views may do with its server and the chat. `settings` is a property, so a
@@ -104,8 +99,14 @@ QtObject {
     }
     function context(instance) {
         const name = instance.server
+        const server = Plugins.server(name)
+        if (contexts[name] && contexts[name].server !== server) {
+            // bob.toml has another server of this name now
+            contexts[name].destroy()
+            delete contexts[name]
+        }
         if (!contexts[name])
-            contexts[name] = contextType.createObject(registry, { name: name, server: Plugins.server(name), settings: Plugins.settings(name) })
+            contexts[name] = contextType.createObject(registry, { name: name, server: server, settings: Plugins.settings(name) })
         return contexts[name]
     }
 

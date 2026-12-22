@@ -20,6 +20,13 @@ ColumnLayout {
         implicitHeight: 30
         echoMode: TextInput.Password
         text: context && context.server ? context.server.token : ""
-        onTextEdited: if (context && context.server) context.server.token = text
+        onEditingFinished: keep()
+        // closing Settings with Escape does not finish the edit
+        onVisibleChanged: if (!visible) keep()
+
+        function keep() {
+            if (context && context.server)
+                context.server.token = text
+        }
     }
 }
