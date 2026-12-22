@@ -12,6 +12,7 @@
 #include <QQmlApplicationEngine>
 #include <QQmlExtensionPlugin>
 #include <QQuickStyle>
+#include <QSettings>
 
 Q_IMPORT_QML_PLUGIN(Bob_BackendPlugin)
 
@@ -33,6 +34,12 @@ int main(int argc, char *argv[])
     Bob bob(QDir(BobPaths::configDir()).filePath(QStringLiteral("settings.json")));
     Bob::setInstance(&bob);
     bob.joinOnLaunch();
+    // a setup with a configuration folder of its own keeps its look and layout there too, apart
+    // from the user's
+    if (!qEnvironmentVariableIsEmpty("BOB_GUI_CONFIG_DIR")) {
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, BobPaths::configDir());
+    }
     Prefs prefs(nullptr);
     Prefs::setInstance(&prefs);
     Chat chat(&bob, &prefs);

@@ -31,7 +31,8 @@ the lease (bob stopped), a bar above the chat says so and offers to join again.
 The app keeps how it starts bob (the bob.toml, the executable, and whether to join when it opens)
 in `settings.json`, in `~/.config/ch.psi.bob` on Linux and `~/Library/Application
 Support/ch.psi.bob` on macOS: the same file as the Tauri desktop app, so both start bob
-the same way. Look and layout are kept with QSettings. The executable defaults to `$BOB_BIN`, then
+the same way. Look and layout are kept with QSettings. `$BOB_GUI_CONFIG_DIR` names another folder
+for all of it, for a second setup beside the user's own. The executable defaults to `$BOB_BIN`, then
 `bob-manager` beside the app, then (in a build from a checkout) the checkout's
 `build/bob-manager` or `bob`, then `bob-manager` or `bob` on the PATH. The RPM and the DMG
 install bob-manager and OpenCode with the app; elsewhere they are installed separately (see the
