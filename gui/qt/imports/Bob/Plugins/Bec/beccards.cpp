@@ -1,5 +1,6 @@
 #include "beccards.h"
 
+#include <QDateTime>
 #include <QHash>
 #include <QJSValue>
 #include <QJsonArray>
@@ -201,6 +202,28 @@ QString duration(const QJsonValue &seconds)
     if (s < 172800)
         return fixed(s / 3600, 1) + QStringLiteral(" h");
     return fixed(s / 86400, 1) + QStringLiteral(" d");
+}
+
+// A time from the server (ISO 8601, in UTC) on this computer's clock, with the date unless it is
+// today; a text that is no time stays as it is.
+QString localTime(const QJsonValue &iso)
+{
+    const QString text = str(orElse(iso, QString()));
+    const QDateTime time = QDateTime::fromString(text, Qt::ISODateWithMs).toLocalTime();
+    if (!time.isValid())
+        return text;
+    return time.toString(time.date() == QDate::currentDate() ? QStringLiteral("HH:mm:ss") : QStringLiteral("yyyy-MM-dd HH:mm:ss"));
+}
+
+// From one time to another, the day named once
+QString timeSpan(const QJsonValue &first, const QJsonValue &last)
+{
+    const QString from = localTime(first);
+    const QString to = localTime(last);
+    if (to.isEmpty() || to == from)
+        return from;
+    const bool sameDay = to.size() > 10 && to.left(10) == from.left(10);
+    return from + "–" + (sameDay ? to.mid(11) : to);
 }
 
 QString toneFor(const QJsonValue &status)
@@ -474,13 +497,10 @@ void historyCard(Card &card, const QJsonObject &data)
     QJsonArray rows;
     for (const QJsonValue &entry : array(data.value("scans"))) {
         const QJsonObject scan = entry.toObject();
-        QString started = str(orElse(scan.value("start_time"), QString())).left(19);
-        const qsizetype t = started.indexOf(QLatin1Char('T'));
-        if (t != -1)
-            started[t] = QLatin1Char(' ');
         rows.append(QJsonArray{cell(scan.value("scan_number"), "accent"), cell(scan.value("scan_name")),
                                cell(scan.value("status"), toneFor(scan.value("status"))),
-                               cell(duration(scan.value("duration_s"))), cell(scan.value("num_points")), cell(started)});
+                               cell(duration(scan.value("duration_s"))), cell(scan.value("num_points")),
+                               cell(localTime(scan.value("start_time")))});
     }
     card.insert("table", table({"#", "Scan", "Status", "Duration", "Points", "Started"}, rows));
 }
@@ -541,7 +561,7 @@ void logsCard(Card &card, const QJsonObject &data)
             {"text", str(orElse(entry.value("message"), QString())).left(400)},
             {"tone", levelTone.value(str(entry.value("level")), QStringLiteral("neutral"))},
             {"meta", str(orElse(entry.value("service"), QString())) + " · " + str(orElse(entry.value("level"), QString())) + repeat
-                         + " · " + str(orElse(entry.value("last"), QString())).mid(11, 8)}});
+                         + " · " + localTime(entry.value("last"))}});
     }
 }
 
@@ -617,11 +637,6 @@ void statesCard(Card &card, const QJsonObject &data)
         card.insert("table", table({"State", "Status", "Details", "Age"}, rows));
 }
 
-QString clock(const QJsonValue &iso)
-{
-    return str(orElse(iso, QString())).mid(11, 8);
-}
-
 QString where(const QJsonObject &origin)
 {
     return str(orElse(origin.value("path"), origin.value("file"))) + ":" + str(origin.value("line")) + " ("
@@ -633,7 +648,7 @@ QJsonObject logLine(const QJsonValue &entry)
     const QJsonObject record = entry.toObject();
     const QJsonValue tb = record.value("traceback");
     const QString level = str(orElse(record.value("level"), QString()));
-    QJsonObject line{{"time", clock(record.value("time"))},
+    QJsonObject line{{"time", localTime(record.value("time"))},
                      {"service", str(orElse(record.value("service"), QString()))},
                      {"level", level},
                      {"tone", levelTone.value(level.toUpper(), QStringLiteral("neutral"))},
@@ -682,8 +697,7 @@ QJsonObject incident(const QJsonValue &entry)
         {"kind", str(orElse(raw.value("kind"), QString()))},
         {"tone", severityTone.value(severity, severity == QStringLiteral("critical") ? "error" : "neutral")},
         {"count", toNumber(orElse(raw.value("count"), 1))},
-        {"first", str(orElse(raw.value("first"), QString()))},
-        {"last", str(orElse(raw.value("last"), QString()))},
+        {"when", timeSpan(raw.value("first"), raw.value("last"))},
         {"services", orElse(raw.value("services"), QJsonArray())},
         {"devices", orElse(raw.value("devices"), QJsonArray())},
         {"scan", scanText},

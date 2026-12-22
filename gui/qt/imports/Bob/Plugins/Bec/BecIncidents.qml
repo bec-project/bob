@@ -23,10 +23,6 @@ ColumnLayout {
             id: incident
             required property var modelData
             property bool open: false
-            readonly property string when: {
-                const first = modelData.first.slice(11, 19)
-                return modelData.first === modelData.last || !modelData.last ? first : first + "–" + modelData.last.slice(11, 19)
-            }
             Layout.fillWidth: true
             implicitHeight: column.implicitHeight + 16
             radius: Theme.radiusSmall
@@ -65,7 +61,7 @@ ColumnLayout {
                         text: "×" + incident.modelData.count
                     }
                     Text {
-                        text: incident.when
+                        text: incident.modelData.when
                         color: Theme.text3
                         font.pixelSize: 12
                     }

@@ -1,6 +1,7 @@
 // The BEC plugin's cards and scan calls, against recorded tool results (the plugin's fixtures).
 #include "beccards.h"
 
+#include <QDateTime>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -63,6 +64,10 @@ QJsonObject find(const QJsonArray &list, const std::function<bool(const QJsonObj
 class TestBec : public QObject
 {
     Q_OBJECT
+
+public:
+    // PSI's time zone, spelled out so that it needs no time zone database
+    static void initMain() { qputenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3"); }
 
 private slots:
     void readsTheServersJsonText()
@@ -186,6 +191,30 @@ private slots:
         const QJsonObject line = logs.value("lines").toArray().first().toObject();
         QCOMPARE(line.value("text").toString(), QString("failed"));
         QVERIFY(line.value("meta").toString().startsWith("ScanServer · ERROR ×3"));
+    }
+
+    // the server's times are UTC
+    void showsTimesOnThisComputersClock()
+    {
+        QCOMPARE(row(card("bec_scan_history"), 0), QStringList({"6", "line_scan", "closed", "62.8 s", "60", "2026-10-09 00:21:32"}));
+        const auto started = [](const QString &time) {
+            return row(buildCard("bec_scan_history", QJsonObject{{"summary", "s"}, {"data", QJsonObject{
+                {"scans", QJsonArray{QJsonObject{{"start_time", time}}}}}}}), 0).last();
+        };
+        const QDateTime noon(QDate::currentDate(), QTime(12, 0));
+        QCOMPARE(started(noon.toUTC().toString(Qt::ISODate)), QString("12:00:00"));
+        QCOMPARE(started("2026-12-08T09:00:01.250+00:00"), QString("2026-12-08 10:00:01"));
+        QCOMPARE(started("yesterday"), QString("yesterday"));
+        QCOMPARE(started(QString()), QString());
+
+        const auto when = [](const char *first, const char *last) {
+            const QJsonObject incident{{"first", first}, {"last", last}};
+            return buildCard("bec_log_analysis", QJsonObject{{"summary", "s"}, {"data", QJsonObject{{"incidents", QJsonArray{incident}}}}})
+                .value("incidents").toArray().first().toObject().value("when").toString();
+        };
+        QCOMPARE(when("2026-12-08T09:00:01.250+00:00", "2026-12-08T09:00:01.750+00:00"), QString("2026-12-08 10:00:01"));
+        QCOMPARE(when("2026-12-08T09:00:01.250+00:00", "2026-12-08T09:03:00.000+00:00"), QString("2026-12-08 10:00:01–10:03:00"));
+        QCOMPARE(when("2026-12-08T22:59:59.000+00:00", "2026-12-08T23:00:00.000+00:00"), QString("2026-12-08 23:59:59–2026-12-09 00:00:00"));
     }
 
     void splitsFindingsIntoTextAndNextStep()
