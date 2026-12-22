@@ -12,7 +12,7 @@ BaseButton {
 
     enabled: server.retry
     implicitHeight: 30
-    implicitWidth: chipRow.implicitWidth + 20
+    implicitWidth: Math.min(220, chipRow.implicitWidth + 20)
     onClicked: Chat.reconnectMcp(server.name)
 
     HoverHandler {
@@ -38,12 +38,15 @@ BaseButton {
         RowLayout {
             id: chipRow
             anchors.centerIn: parent
+            width: Math.min(implicitWidth, chip.width - 20)
             spacing: 6
             Dot {
                 color: Theme.tone(chip.tone)
                 pulse: chip.server.tone.indexOf("pulse") >= 0
             }
             Text {
+                Layout.fillWidth: true
+                elide: Text.ElideRight
                 text: chip.server.name
                 color: chip.tone === "error" || chip.tone === "warn" ? Theme.tone(chip.tone) : Theme.text2
                 textFormat: Text.PlainText

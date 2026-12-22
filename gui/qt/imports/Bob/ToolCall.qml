@@ -69,8 +69,13 @@ Rectangle {
                     }
                 }
                 Text {
+                    // a long name leaves half the row to the rest
+                    Layout.minimumWidth: Math.min(implicitWidth, head.availableWidth / 2)
+                    Layout.maximumWidth: Math.ceil(implicitWidth)
+                    Layout.fillWidth: true
                     text: head.text
                     textFormat: Text.PlainText
+                    elide: Text.ElideRight
                     // the tool's own id, as OpenCode names it
                     HoverHandler {
                         id: labelHover
