@@ -140,7 +140,14 @@ Plugins::Plugins(Bob *bob, Chat *chat, Prefs *prefs, QObject *parent)
 {
     connect(m_chat, &Chat::phaseChanged, this, &Plugins::readConnection);
     connect(m_chat, &Chat::mcpChanged, this, &Plugins::readStatus);
-    connect(m_prefs, &Prefs::changed, this, &Plugins::prefsChanged);
+    // Prefs has one signal for all it keeps
+    connect(m_prefs, &Prefs::changed, this, [this, before = QVariantList{prefs->plugins(), prefs->pluginSettings()}]() mutable {
+        const QVariantList now{m_prefs->plugins(), m_prefs->pluginSettings()};
+        if (now == before)
+            return;
+        before = now;
+        emit prefsChanged();
+    });
     readConnection();
 }
 

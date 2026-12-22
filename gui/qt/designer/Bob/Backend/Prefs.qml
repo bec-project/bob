@@ -10,6 +10,8 @@ QtObject {
     property bool sidebar: true
     property string panel: ""
     property var widths: ({})
+    property var plugins: ({})
+    property var pluginSettings: ({})
 
     function setWidth(key, width) {
         const next = Object.assign({}, widths)

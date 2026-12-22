@@ -141,6 +141,18 @@ private slots:
         QVERIFY(m_plugins->versions().isEmpty());
     }
 
+    void tellsOnlyOfItsOwnSettings()
+    {
+        QSignalSpy changed(m_plugins.get(), &Plugins::prefsChanged);
+        m_prefs->setThinking(!m_prefs->thinking());
+        QCOMPARE(changed.count(), 0);
+        m_plugins->setEnabled(QStringLiteral("bec"), false);
+        QCOMPARE(changed.count(), 1);
+        m_plugins->setSettings(QStringLiteral("bec"), {{QStringLiteral("window"), 15}});
+        QCOMPARE(changed.count(), 2);
+        m_plugins->setEnabled(QStringLiteral("bec"), true);
+    }
+
     void stopsOnlyTheScanItIsMeantFor()
     {
         QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.4.0"));
