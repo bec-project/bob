@@ -2,6 +2,7 @@
 // anything.
 #include "markdowntext.h"
 
+#include <QAbstractTextDocumentLayout>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -31,6 +32,15 @@ QMap<QString, QString> links(const QTextDocument *document)
     return found;
 }
 
+// Where the blocks of a document are, by their text
+QMap<QString, QRectF> blocks(const QTextDocument *document)
+{
+    QMap<QString, QRectF> found;
+    for (QTextBlock block = document->begin(); block.isValid(); block = block.next())
+        found.insert(block.text(), document->documentLayout()->blockBoundingRect(block));
+    return found;
+}
+
 }  // namespace
 
 class TestMarkdown : public QObject
@@ -48,6 +58,7 @@ private:
                           "    id: view\n"
                           "    property string markdown\n"
                           "    width: 400\n"
+                          "    font.pixelSize: 14\n"
                           "    textFormat: TextEdit.RichText\n"
                           "    MarkdownFormatter { document: view.textDocument; markdown: view.markdown; linkColor: 'blue' }\n"
                           "}\n",
@@ -100,6 +111,39 @@ private slots:
         QQuickItem *text = view(QStringLiteral("a <b>bold</b> <img src=\"https://example.org/a.png\"> claim"));
         QCOMPARE(document(text)->toPlainText(), QString("a <b>bold</b> <img src=\"https://example.org/a.png\"> claim"));
         QVERIFY(links(document(text)).isEmpty());
+    }
+
+    void keepsBlocksApart()
+    {
+        QQuickItem *text = view(QStringLiteral("One\n\nTwo\n\n# Heading\n\nThree\n\n- first\n- second\n  - nested\n\nFour\n\n"
+                                               "| a |\n| --- |\n| b |\n\nFive\n\n| c |\n| --- |\n| d |\n\n- last"));
+        QVERIFY(text->height() > 0);
+        const QMap<QString, QRectF> at = blocks(document(text));
+        auto gap = [&at](const char *above, const char *below) { return at[below].top() - at[above].bottom(); };
+        QCOMPARE(at["One"].top(), 0.0);
+        QCOMPARE(gap("One", "Two"), 8.0);
+        QCOMPARE(gap("Two", "Heading"), 12.0);
+        QCOMPARE(gap("Heading", "Three"), 4.0);
+        QCOMPARE(gap("Three", "first"), 8.0);
+        QCOMPARE(gap("first", "second"), 3.0);
+        QCOMPARE(gap("second", "nested"), 3.0);
+        QCOMPARE(gap("nested", "Four"), 8.0);
+        // the same table alone, with the frame around its cells
+        const QMap<QString, QRectF> alone = blocks(document(view(QStringLiteral("| a |\n| --- |\n| b |"))));
+        const qreal frame = alone["a"].top();
+        QCOMPARE(gap("Four", "a"), 8 + frame);
+        QCOMPARE(gap("a", "b"), alone["b"].top() - alone["a"].bottom());
+        QVERIFY(qAbs(gap("b", "Five") - 8 - frame) <= 1);
+        QCOMPARE(gap("Five", "c"), 8 + frame);
+        QVERIFY(qAbs(gap("d", "last") - 8 - frame) <= 1);
+    }
+
+    void separatesTwoTables()
+    {
+        const QMap<QString, QRectF> at = blocks(document(view(QStringLiteral("| a |\n| --- |\n| b |\n\n| c |\n| --- |\n| d |"))));
+        const qreal frame = at["a"].top();
+        QVERIFY(frame < 8);
+        QVERIFY(qAbs(at["c"].top() - at["b"].bottom() - 8 - 2 * frame) <= 1);
     }
 
     void coloursLinks()

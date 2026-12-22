@@ -4,8 +4,62 @@
 #include <QTextBlock>
 #include <QTextCursor>
 #include <QTextDocument>
+#include <QTextTable>
 
 namespace {
+
+const qreal blockGap = 8;
+
+bool inList(const QTextBlock &block)
+{
+    // a further paragraph of an item is only indented
+    return block.textList() || block.blockFormat().indent() > 0;
+}
+
+void setGap(const QTextBlock &block, qreal gap)
+{
+    QTextBlockFormat format = block.blockFormat();
+    format.setTopMargin(gap);
+    format.setBottomMargin(0);
+    QTextCursor(block).setBlockFormat(format);
+}
+
+// The space above a block. Qt's importer takes it from the font's size in points, which a font
+// set in pixels does not have.
+qreal gapAbove(const QTextBlock &block)
+{
+    const QTextBlock above = block.previous();
+    if (!above.isValid())
+        return 0;
+    if (block.blockFormat().headingLevel() > 0)
+        return 12;
+    if (above.blockFormat().headingLevel() > 0)
+        return 4;
+    return inList(block) && inList(above) ? 3 : blockGap;
+}
+
+// The space above each table, and none inside its cells. The document knows its tables only once
+// the edit that brought them has ended.
+void spaceTables(QTextDocument *document)
+{
+    QTextCursor cursor(document);
+    cursor.beginEditBlock();
+    for (QTextFrame *frame : document->rootFrame()->childFrames()) {
+        auto *table = qobject_cast<QTextTable *>(frame);
+        if (!table)
+            continue;
+        // a table that starts the text has an empty block before it, and every table one after it
+        QTextTableFormat format = table->format();
+        format.setTopMargin(table->firstPosition() > 1 ? blockGap : 0);
+        table->setFormat(format);
+        const QTextBlock end = document->findBlock(table->lastPosition() + 1);
+        for (QTextBlock block = document->findBlock(table->firstPosition()); block.isValid() && block != end; block = block.next())
+            setGap(block, 0);
+        if (end.length() == 1)
+            setGap(end, 0);
+    }
+    cursor.endEditBlock();
+}
 
 // Turns every image into a link to it. The model chose the address, and loading it would send a
 // request there from the user's machine, past the network limits of bob's sandbox.
@@ -106,19 +160,8 @@ void MarkdownFormatter::render()
     linkImages(document);
     const QFont mono = QFontDatabase::systemFont(QFontDatabase::FixedFont);
     for (QTextBlock block = document->begin(); block.isValid(); block = block.next()) {
-        // headings stand apart from what precedes them; other gaps stay narrow
-        QTextBlockFormat blockFormat = block.blockFormat();
-        const bool quote = blockFormat.hasProperty(QTextFormat::BlockQuoteLevel);
-        const bool first = block == document->begin();
-        if (blockFormat.headingLevel() > 0) {
-            blockFormat.setTopMargin(first ? 0 : 12);
-            blockFormat.setBottomMargin(4);
-        } else {
-            blockFormat.setTopMargin(first ? 0 : qMin(blockFormat.topMargin(), 8.0));
-            blockFormat.setBottomMargin(qMin(blockFormat.bottomMargin(), 8.0));
-        }
-        QTextCursor blockCursor(block);
-        blockCursor.setBlockFormat(blockFormat);
+        setGap(block, gapAbove(block));
+        const bool quote = block.blockFormat().hasProperty(QTextFormat::BlockQuoteLevel);
         for (auto it = block.begin(); !it.atEnd(); ++it) {
             const QTextFragment fragment = it.fragment();
             if (!fragment.isValid())
@@ -149,4 +192,5 @@ void MarkdownFormatter::render()
         }
     }
     cursor.endEditBlock();
+    spaceTables(document);
 }
