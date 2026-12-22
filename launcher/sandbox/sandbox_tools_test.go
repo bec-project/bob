@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNodeVersionPreflight(t *testing.T) {
@@ -35,6 +36,19 @@ func TestNodeVersionPreflightReportsExecutionFailure(t *testing.T) {
 	cancel()
 	if err := validateNodeVersion(ctx, "/bin/sh"); err == nil {
 		t.Fatal("ignored cancelled startup")
+	}
+}
+
+func TestVersionPreflightNamesTheTimeLimit(t *testing.T) {
+	previous := versionTimeout
+	versionTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { versionTimeout = previous })
+	node := filepath.Join(t.TempDir(), "node")
+	if err := os.WriteFile(node, []byte("#!/bin/sh\nexec /bin/sleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateNodeVersion(context.Background(), node); err == nil || !strings.Contains(err.Error(), "did not answer within 200ms") {
+		t.Fatalf("a Node.js that hangs is reported as %v", err)
 	}
 }
 

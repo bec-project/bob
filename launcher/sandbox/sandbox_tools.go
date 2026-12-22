@@ -54,14 +54,20 @@ func validateOpenCodeVersion(ctx context.Context, executable string) error {
 	return nil
 }
 
+// versionTimeout leaves time to load a large executable from a cold or busy disk; tests shorten it.
+var versionTimeout = 30 * time.Second
+
 func sandboxRuntimeVersion(parent context.Context, executable string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	ctx, cancel := context.WithTimeout(parent, versionTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, executable, "--version")
 	cmd.Dir = filepath.Dir(executable)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
+	if err != nil && parent.Err() == nil && ctx.Err() != nil {
+		err = fmt.Errorf("it did not answer within %s", versionTimeout)
+	}
 	return strings.TrimSpace(string(output)), err
 }
 

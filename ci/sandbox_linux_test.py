@@ -133,7 +133,7 @@ def macos_process_tree(pid):
         env={"LC_ALL": "C"},
         capture_output=True,
         text=True,
-        timeout=5,
+        timeout=30,
         check=True,
     )
     processes = {}

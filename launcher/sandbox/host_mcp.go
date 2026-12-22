@@ -213,7 +213,7 @@ func finishedHostMCPCleanup(parent context.Context, process *hostMCPProcess) err
 }
 
 func inspectHostMCPGroup(parent context.Context, pid int) (bool, error) {
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	// The shared command runner isolates its process group from terminal
 	// interrupts and kills that group if the independent inspection times out.
