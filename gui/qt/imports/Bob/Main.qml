@@ -15,8 +15,27 @@ ApplicationWindow {
     title: "bob"
     color: Theme.bg
     font.pixelSize: Theme.fontSize
-    // a closing dialog gives the keyboard to the window when the one that had it is gone
-    onActiveFocusItemChanged: if (activeFocusItem === contentItem) content.focus = true
+    onActiveFocusItemChanged: {
+        // a closing dialog gives the keyboard to the window when the one that had it is gone
+        if (activeFocusItem === contentItem)
+            content.focus = true
+        else if ([Qt.TabFocusReason, Qt.BacktabFocusReason].includes(activeFocusItem?.focusReason))
+            reveal(activeFocusItem)
+    }
+
+    // Scrolls every area around a control until the control is in view.
+    function reveal(control) {
+        for (let area = control.parent; area; area = area.parent) {
+            if (!(area instanceof Flickable) || control.height + 16 > area.height)
+                continue
+            const above = control.mapToItem(area, 0, 0).y - 8
+            const below = above + control.height + 16 - area.height
+            const start = area.originY - area.topMargin
+            const end = area.originY + area.contentHeight + area.bottomMargin - area.height
+            if (above < 0 || below > 0)
+                area.contentY = Math.max(start, Math.min(end, area.contentY + (above < 0 ? above : below)))
+        }
+    }
 
     palette {
         window: Theme.bg

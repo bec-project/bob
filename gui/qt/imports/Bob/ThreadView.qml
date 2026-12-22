@@ -27,6 +27,10 @@ Item {
         Qt.callLater(list.scrolled)
     }
 
+    // Tab can move the chat to the control it reaches (see Main)
+    readonly property Item keyboard: Window.activeFocusItem
+    onKeyboardChanged: if (list.activeFocus && [Qt.TabFocusReason, Qt.BacktabFocusReason].includes(keyboard.focusReason)) moveBy(0)
+
     // the arrows scroll the chat while something in it has the keyboard
     Keys.onUpPressed: moveBy(-40)
     Keys.onDownPressed: moveBy(40)
