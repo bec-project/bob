@@ -159,6 +159,7 @@ func TestConnectionTellsWhereTheHostReachesEachMCPServer(t *testing.T) {
 	}{
 		{MCPServer{URL: "http://127.0.0.1:8000/mcp"}, "http://127.0.0.1:8000/mcp"},
 		{MCPServer{URL: "http://localhost:8015/mcp"}, "http://127.0.0.1:8015/mcp"},
+		{MCPServer{URL: "http://LocalHost/mcp"}, "http://127.0.0.1/mcp"},
 		{MCPServer{URL: "https://mcp.example/tools"}, "https://mcp.example/tools"},
 	} {
 		if got := hostMCPURL(test.server); got != test.want {

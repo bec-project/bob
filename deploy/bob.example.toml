@@ -23,7 +23,8 @@ bind_address = "127.0.0.1"
 # Model provider's API URL, including its API path. Required, with no default.
 # The sandbox reaches this host and port only, through bob-manager; URL path restrictions must
 # be enforced by the server.
-# Replace this placeholder with your provider or gateway URL.
+# Replace this placeholder with your provider or gateway URL. Give the host its full name, with
+# the domain; localhost or 127.0.0.1 stands for this machine.
 base_url = "https://ai-provider.example.com/api/"
 # Model ID offered by the provider. Default: "Qwen3.8-27B".
 model = "Qwen3.8-27B"
@@ -42,7 +43,8 @@ model = "Qwen3.8-27B"
 # The name can only have letters, digits, - and _; OpenCode calls the server's tools <name>_<tool>.
 # [mcp.bec_mcp]
 # Required HTTP(S) MCP endpoint. The sandbox reaches this host and port only, through bob-manager.
-# localhost or 127.0.0.1 stands for this machine, so a server listening on 127.0.0.1 works.
+# localhost or 127.0.0.1 stands for this machine, so a server listening on 127.0.0.1 works. This
+# machine's own host name does not: sandbox-runtime refuses it. Other hosts need their full name.
 # url = "http://localhost:19000/mcp"
 # Optional GUI plugin that adds views for this server's tools, such as "bec". Each server names
 # at most one; the GUI makes one instance of it per server, which users can switch off there.

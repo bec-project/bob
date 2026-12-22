@@ -23,6 +23,9 @@ var pluginName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 // "<server>_<tool>". It replaces any other one, and bob's rule for the server would miss the tools.
 var mcpServerName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
 
+// loopbackName matches the names that RHEL's /etc/hosts and RFC 6761 give the loopback addresses.
+var loopbackName = regexp.MustCompile(`(?i)^(localhost[46]?(\.localdomain[46]?)?|.*\.localhost)$`)
+
 // openCodePermissions are the pinned OpenCode's own permissions that a rule "<server>_*" can match.
 var openCodePermissions = []string{"doom_loop", "external_directory", "plan_enter", "plan_exit", "workflow_tool_approval"}
 
@@ -74,7 +77,7 @@ func DefaultOptions() Options {
 
 func (input Options) validate() error {
 	if _, err := getEndpoint(input.BaseURL); err != nil {
-		return err
+		return fmt.Errorf("provider.base_url: %w", err)
 	}
 	for name, server := range input.MCPServers {
 		if !mcpServerName.MatchString(name) {
@@ -159,7 +162,26 @@ func getEndpoint(value string) (*url.URL, error) {
 			return nil, fmt.Errorf("endpoint port must be between 1 and 65535")
 		}
 	}
+	if err := checkEndpointHost(endpoint.Hostname()); err != nil {
+		return nil, err
+	}
 	return endpoint, nil
+}
+
+// checkEndpointHost refuses hosts that srt's proxies would not let through: loopback under any
+// name but the two that stand for this machine, and names without their domain.
+func checkEndpointHost(host string) error {
+	if isThisMachine(host) {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip != nil && ip.IsLoopback() || loopbackName.MatchString(host) {
+		return fmt.Errorf("name this machine as localhost or 127.0.0.1, not %s", host)
+	}
+	if ip == nil && (!strings.Contains(host, ".") || strings.HasSuffix(host, ".")) {
+		return fmt.Errorf("%s must be the host's full name, with its domain", host)
+	}
+	return nil
 }
 
 // resolvedOptions holds the configuration prepared for starting a backend.

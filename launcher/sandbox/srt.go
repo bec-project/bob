@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/user"
@@ -304,16 +303,11 @@ func getSRTEndpoints(urls []string) ([]string, map[string]string, error) {
 		if _, done := inside[raw]; done {
 			continue
 		}
-		endpoint, err := url.Parse(raw)
+		endpoint, err := getEndpoint(raw)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("%s: %w", raw, err)
 		}
-		host := endpoint.Hostname()
-		ip := net.ParseIP(host)
-		if !isThisMachine(host) && (host == hostLoopbackName || (ip != nil && ip.IsLoopback())) {
-			return nil, nil, fmt.Errorf("%s: name this machine as localhost or 127.0.0.1", raw)
-		}
-		port := endpoint.Port()
+		host, port := endpoint.Hostname(), endpoint.Port()
 		if port == "" {
 			port = "80"
 			if endpoint.Scheme == "https" {

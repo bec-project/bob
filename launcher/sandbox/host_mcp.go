@@ -45,7 +45,7 @@ func hostMCPAddress(server MCPServer) (string, error) {
 
 // isThisMachine reports whether a bob.toml URL's host names this machine.
 func isThisMachine(host string) bool {
-	return host == "localhost" || host == "127.0.0.1"
+	return strings.EqualFold(host, "localhost") || host == "127.0.0.1"
 }
 
 // hostMCPURL is where this machine reaches an MCP server: localhost becomes 127.0.0.1, which
@@ -55,8 +55,7 @@ func hostMCPURL(server MCPServer) string {
 	if err != nil {
 		return server.URL
 	}
-	switch endpoint.Hostname() {
-	case "localhost":
+	if isThisMachine(endpoint.Hostname()) {
 		if port := endpoint.Port(); port != "" {
 			endpoint.Host = net.JoinHostPort("127.0.0.1", port)
 		} else {

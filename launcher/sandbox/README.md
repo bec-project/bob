@@ -272,7 +272,10 @@ each endpoint's host and port from bob.toml (`ai.example:443`). Before dialling 
 resolves it and refuses loopback, link-local (including cloud metadata), unspecified, multicast
 and broadcast addresses and this host's own addresses.
 
-In bob.toml, `localhost` and `127.0.0.1` mean this machine. srt's `NO_PROXY` sends `localhost`,
+In bob.toml, `localhost` and `127.0.0.1` mean this machine; its own host name does not work, since
+srt refuses this host's addresses. Any other host needs its full name, with the domain, which srt's
+list requires: bob-manager refuses short names, and other names for loopback, before it starts
+anything. srt's `NO_PROXY` sends `localhost`,
 `127.0.0.1` and private networks past the proxy into the sandbox's own loopback, where nothing
 listens, so OpenCode reaches such an endpoint as
 `localhost4.localdomain4:<port>`, which RHEL's `/etc/hosts` maps to 127.0.0.1 alone. bob-manager

@@ -65,6 +65,42 @@ func TestEndpointValidation(t *testing.T) {
 	}
 }
 
+func TestEndpointHosts(t *testing.T) {
+	const thisMachine, fullName = "name this machine as localhost or 127.0.0.1", "with its domain"
+	for host, want := range map[string]string{
+		"localhost":               "",
+		"LocalHost":               "",
+		"127.0.0.1":               "",
+		"ai.example":              "",
+		"AI.Example":              "",
+		"localhosting.example":    "",
+		"192.0.2.7":               "",
+		"[2001:db8::7]":           "",
+		"127.0.0.2":               thisMachine,
+		"[::1]":                   thisMachine,
+		"localhost4":              thisMachine,
+		"localhost.localdomain":   thisMachine,
+		"localhost4.localdomain4": thisMachine,
+		"LOCALHOST6.localdomain6": thisMachine,
+		"mcp.localhost":           thisMachine,
+		"ai-gateway":              fullName,
+		"ai.example.":             fullName,
+	} {
+		input := DefaultOptions()
+		input.BaseURL = "http://" + host + ":8000/v1"
+		err := input.validate()
+		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "provider.base_url")) {
+			t.Errorf("provider host %s: %v, want %q", host, err, want)
+		}
+		input.BaseURL = "http://example.invalid/v1"
+		input.MCPServers = map[string]MCPServer{"bec": {URL: "http://" + host + ":8000/mcp"}}
+		err = input.validate()
+		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "mcp.bec")) {
+			t.Errorf("MCP host %s: %v, want %q", host, err, want)
+		}
+	}
+}
+
 func TestNamedMCPValidation(t *testing.T) {
 	for _, test := range []struct {
 		name   string
