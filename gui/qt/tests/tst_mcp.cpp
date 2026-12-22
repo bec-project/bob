@@ -174,6 +174,19 @@ private slots:
         QVERIFY(clock.elapsed() < 3000);
     }
 
+    void givesUpOnACallWhoseSessionDoesNotStart()
+    {
+        FakeMcpServer server;
+        server.initializedDelayMs = 60000;
+        Answer hurried, patient;
+        McpClient client(QUrl(server.url()), {});
+        client.call("text", {}, 300, into(hurried));
+        client.call("text", {}, 0, into(patient));
+        QTRY_VERIFY(hurried.done);
+        QVERIFY2(hurried.error.contains("within 1 s"), qPrintable(hurried.error));
+        QVERIFY(!patient.done);
+    }
+
     void saysWhenTheServerIsNotThere()
     {
         McpClient client(QUrl("http://127.0.0.1:9/mcp"), {});

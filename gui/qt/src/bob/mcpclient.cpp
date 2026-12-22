@@ -136,12 +136,33 @@ void McpClient::request(Pending pending)
 {
     m_waiting << pending;
     // the server takes requests only after notifications/initialized
-    if (m_initializing)
-        return;
-    if (m_session)
+    if (!m_initializing && m_session) {
         flush();
-    else
+        return;
+    }
+    QTimer::singleShot(int(pending.deadline.remainingTime()), Qt::PreciseTimer, this, &McpClient::expire);
+    if (!m_initializing)
         startSession();
+}
+
+void McpClient::expire()
+{
+    QList<Pending> late;
+    m_waiting.removeIf([&late](const Pending &pending) {
+        if (!pending.deadline.hasExpired())
+            return false;
+        late << pending;
+        return true;
+    });
+    for (const Pending &pending : std::as_const(late))
+        pending.done({}, noAnswer(pending.method, pending.timeoutMs));
+}
+
+QString McpClient::noAnswer(const QString &method, qint64 timeoutMs) const
+{
+    return QStringLiteral("%1: no answer from %2 within %3 s")
+        .arg(method, m_url.toString(QUrl::RemovePath | QUrl::RemoveQuery))
+        .arg((timeoutMs + 999) / 1000);
 }
 
 void McpClient::flush()
@@ -150,7 +171,7 @@ void McpClient::flush()
     m_waiting.clear();
     const QString session = m_session.value_or(QString());
     for (const Pending &pending : waiting) {
-        send(pending.method, pending.params, pending.timeoutMs, false, true,
+        send(pending.method, pending.params, int(pending.deadline.remainingTime()), false, true,
              [this, pending, session](int status, const QJsonValue &result, const QString &error) {
                  if (status == 404 && !session.isEmpty()) {
                      // the server no longer knows the session: start a new one, once
@@ -258,9 +279,7 @@ void McpClient::send(const QString &method, const QJsonObject &params, int timeo
             return;
         }
         if (*timedOut) {
-            done(0, {}, QStringLiteral("%1: no answer from %2 within %3 s")
-                            .arg(method, m_url.toString(QUrl::RemovePath | QUrl::RemoveQuery))
-                            .arg(timeoutMs / 1000));
+            done(0, {}, noAnswer(method, timeoutMs));
             return;
         }
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();

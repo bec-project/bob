@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QDeadlineTimer>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QNetworkAccessManager>
@@ -27,7 +28,8 @@ public:
     // The server's tools (the first page; the servers bob uses list all of theirs at once).
     void tools(Callback done);
     // Calls a tool and returns its output: its structured content, or its text (as JSON when it
-    // parses). `timeoutMs` bounds the whole call; 0 means two minutes.
+    // parses). `timeoutMs` bounds the whole call, with the session it may have to start; 0 means
+    // two minutes.
     void call(const QString &tool, const QJsonObject &arguments, int timeoutMs, Callback done);
     // Starts a new session and returns the server's serverInfo ({name, version, ...}).
     void initialize(Callback done);
@@ -49,11 +51,15 @@ private:
         QJsonObject params;
         int timeoutMs;
         Callback done;
+        QDeadlineTimer deadline = QDeadlineTimer(timeoutMs);
         bool retried = false;
     };
 
     void request(Pending pending);
     void flush();
+    // Gives up on the requests whose session did not start in time.
+    void expire();
+    QString noAnswer(const QString &method, qint64 timeoutMs) const;
     void startSession();
     void send(const QString &method, const QJsonObject &params, int timeoutMs, bool notify, bool withSession,
               std::function<void(int status, const QJsonValue &result, const QString &error)> done);
