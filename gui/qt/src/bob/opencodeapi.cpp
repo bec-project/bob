@@ -59,9 +59,11 @@ QNetworkRequest OpencodeApi::newRequest(const QString &path, const QUrlQuery &qu
 }
 
 void OpencodeApi::request(const QByteArray &method, const QString &path, const QUrlQuery &query,
-                          const QJsonValue &body, ApiCallback done)
+                          const QJsonValue &body, ApiCallback done, Answers answers)
 {
     QNetworkRequest request = newRequest(path, query);
+    if (answers == Answers::AtOnce)
+        request.setTransferTimeout(m_timeoutMs);
     QByteArray payload;
     if (!body.isUndefined()) {
         request.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
@@ -72,15 +74,20 @@ void OpencodeApi::request(const QByteArray &method, const QString &path, const Q
     connect(reply, &QNetworkReply::finished, this, [this, reply, method, path, done] {
         reply->deleteLater();
         const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        const QByteArray data = reply->readAll();
-        if (status == 0) {
-            done({}, ApiError{0, QStringLiteral("Cannot reach %1: %2").arg(m_base, reply->errorString())});
+        const QByteArray data = reply->isOpen() ? reply->readAll() : QByteArray();
+        const bool accepted = status >= 200 && status < 300;
+        // no answer, or one that broke off
+        if (status == 0 || (accepted && reply->error() != QNetworkReply::NoError)) {
+            done({}, ApiError{0, reply->error() == QNetworkReply::TimeoutError
+                                  ? QStringLiteral("%1 did not answer (%2 %3)").arg(m_base, QString::fromLatin1(method), path)
+                                  : QStringLiteral("Cannot reach %1: %2").arg(m_base, reply->errorString())});
             return;
         }
-        if (status < 200 || status >= 300) {
+        if (!accepted) {
             QString message;
             if (status == 401) {
-                message = QStringLiteral("The server refused the password. Paste the connection bob printed for this launch.");
+                message = QStringLiteral("The server refused the password. bob makes a new one each time it starts: "
+                                         "connect to the bob that runs now.");
             } else {
                 const QString text = QString::fromUtf8(data).left(300);
                 message = QStringLiteral("%1 %2 failed (%3)%4")
@@ -170,7 +177,8 @@ void OpencodeApi::prompt(const QString &sessionID, const QString &text, const Mo
 void OpencodeApi::compact(const QString &sessionID, const ModelRef &model, ApiCallback done)
 {
     request("POST", QStringLiteral("/session/%1/summarize").arg(segment(sessionID)), {},
-            QJsonObject{{QStringLiteral("providerID"), model.providerID}, {QStringLiteral("modelID"), model.modelID}}, done);
+            QJsonObject{{QStringLiteral("providerID"), model.providerID}, {QStringLiteral("modelID"), model.modelID}}, done,
+            Answers::WhenDone);
 }
 
 void OpencodeApi::diff(const QString &sessionID, const QString &messageID, ApiCallback done)
@@ -184,12 +192,13 @@ void OpencodeApi::diff(const QString &sessionID, const QString &messageID, ApiCa
 void OpencodeApi::revert(const QString &sessionID, const QString &messageID, ApiCallback done)
 {
     request("POST", QStringLiteral("/session/%1/revert").arg(segment(sessionID)), {},
-            QJsonObject{{QStringLiteral("messageID"), messageID}}, done);
+            QJsonObject{{QStringLiteral("messageID"), messageID}}, done, Answers::WhenDone);
 }
 
 void OpencodeApi::unrevert(const QString &sessionID, ApiCallback done)
 {
-    request("POST", QStringLiteral("/session/%1/unrevert").arg(segment(sessionID)), {}, QJsonValue::Undefined, done);
+    request("POST", QStringLiteral("/session/%1/unrevert").arg(segment(sessionID)), {}, QJsonValue::Undefined, done,
+            Answers::WhenDone);
 }
 
 void OpencodeApi::fork(const QString &sessionID, const QString &messageID, ApiCallback done)
@@ -227,12 +236,13 @@ void OpencodeApi::agents(ApiCallback done)
 
 void OpencodeApi::mcpStatus(ApiCallback done)
 {
-    request("GET", QStringLiteral("/mcp"), {}, QJsonValue::Undefined, done);
+    request("GET", QStringLiteral("/mcp"), {}, QJsonValue::Undefined, done, Answers::WhenDone);
 }
 
 void OpencodeApi::mcpConnect(const QString &name, ApiCallback done)
 {
-    request("POST", QStringLiteral("/mcp/%1/connect").arg(segment(name)), {}, QJsonValue::Undefined, done);
+    request("POST", QStringLiteral("/mcp/%1/connect").arg(segment(name)), {}, QJsonValue::Undefined, done,
+            Answers::WhenDone);
 }
 
 void OpencodeApi::permissions(ApiCallback done)

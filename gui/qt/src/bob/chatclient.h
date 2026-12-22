@@ -122,6 +122,8 @@ private:
     std::optional<QList<QJsonObject>> endLoad(const Load &load);
     void loadChanges(const QString &sessionID);
     void resync(const QString &sessionID);
+    // Asks one status at a time: OpenCode may take long to answer, and a client has few connections
+    // to one server.
     void refreshMcp();
     // Loads the lists events keep current; one that fails stays as it was. `ok` says whether the
     // sessions were loaded, `error` what failed first.
@@ -151,5 +153,7 @@ private:
     QJsonObject m_mcpStatus;
 
     QTimer m_mcpTimer;
+    bool m_mcpAsked = false;
+    bool m_mcpAskAgain = false;
     QHash<QString, QTimer *> m_resync;
 };

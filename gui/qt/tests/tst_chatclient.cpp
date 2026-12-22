@@ -58,6 +58,8 @@ public:
     QHash<QString, QJsonValue> answers;
     QHash<QString, int> failures;
     QHash<QString, int> delays;
+    // Requests whose answer breaks off after its first bytes
+    QSet<QString> broken;
     // Called when a request has come in, before its answer goes out.
     std::function<void(const QString &request)> asked;
 
@@ -90,9 +92,10 @@ private:
         auto reply = [this, client, request](int status, const QJsonValue &body) {
             const QByteArray json = body.isArray() ? QJsonDocument(body.toArray()).toJson(QJsonDocument::Compact)
                                                    : QJsonDocument(body.toObject()).toJson(QJsonDocument::Compact);
-            QTimer::singleShot(delays.value(request), client, [client, status, json] {
+            const QByteArray body_ = broken.contains(request) ? json.left(5) : json;
+            QTimer::singleShot(delays.value(request), client, [client, status, json, body_] {
                 client->write("HTTP/1.1 " + QByteArray::number(status) + " X\r\nContent-Type: application/json\r\nContent-Length: "
-                              + QByteArray::number(json.size()) + "\r\nConnection: close\r\n\r\n" + json);
+                              + QByteArray::number(json.size()) + "\r\nConnection: close\r\n\r\n" + body_);
                 client->disconnectFromHost();
             });
         };
@@ -136,6 +139,8 @@ private:
             reply(200, QJsonObject{{"id", "ses_new"}, {"title", "New"}});
         } else if (method == "POST" && path.endsWith("/prompt_async")) {
             reply(204, QJsonObject());
+        } else if (method == "POST" && path.endsWith("/summarize")) {
+            reply(200, QJsonObject());
         } else if (method == "PATCH" && path.startsWith("/session/")) {
             reply(200, QJsonObject{{"id", path.section(QLatin1Char('/'), 2)}, {"title", lastBody.value("title")}});
         } else {
@@ -398,8 +403,14 @@ private slots:
         QVERIFY(openOn(client, server));
         QCOMPARE(mcp.count(), 0);
         QVERIFY(client.mcpStatus().isEmpty());
-        QVERIFY(mcp.wait(5000));
-        QCOMPARE(client.mcpStatus().value("bec").toObject().value("status").toString(), QStringLiteral("connected"));
+
+        // it is asked again only when it has answered
+        bool reconnected = false;
+        client.reconnectMcp("bec", [&reconnected](const std::optional<ApiError> &) { reconnected = true; });
+        QTRY_VERIFY_WITH_TIMEOUT(reconnected, 5000);
+        QCOMPARE(server.requests.count("GET /mcp"), 1);
+        QTRY_COMPARE_WITH_TIMEOUT(server.requests.count("GET /mcp"), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.mcpStatus().value("bec").toObject().value("status").toString(), QStringLiteral("connected"), 5000);
     }
 
     void doesNotOpenWithoutTheEventStream()
@@ -457,6 +468,51 @@ private slots:
         QCOMPARE(failure->status, 500);
         QVERIFY(client.isOpen());
         QCOMPARE(client.data().sessions.value("ses_1").value("title").toString(), QStringLiteral("First"));
+    }
+
+    void keepsAChatWhoseAnswerBreaksOff()
+    {
+        FakeOpencode server;
+        ChatClient client;
+        QVERIFY(openOn(client, server));
+        client.loadMessages("ses_1");
+        QTRY_VERIFY_WITH_TIMEOUT(!client.isLoading("ses_1"), 5000);
+        QCOMPARE(client.data().messages.value("ses_1").size(), 1);
+
+        server.broken << messagesRequest;
+        QSignalSpy failed(&client, &ChatClient::failed);
+        client.loadMessages("ses_1");
+        QVERIFY(failed.wait(5000));
+        QCOMPARE(client.data().messages.value("ses_1").size(), 1);
+    }
+
+    void givesUpOnARequestTheServerNeverAnswers()
+    {
+        FakeOpencode server;
+        for (const char *request : {"GET /config", "POST /session/ses_1/summarize"})
+            server.delays[QString::fromLatin1(request)] = 1000;
+        OpencodeApi api(server.connection());
+        api.setTimeout(200);
+        std::optional<ApiError> failure;
+        bool configDone = false;
+        api.config([&](const QJsonValue &, const std::optional<ApiError> &error) {
+            failure = error;
+            configDone = true;
+        });
+        // a summary takes as long as the model needs
+        std::optional<ApiError> summaryFailure;
+        bool summaryDone = false;
+        api.compact("ses_1", {"psi", "qwen"}, [&](const QJsonValue &, const std::optional<ApiError> &error) {
+            summaryFailure = error;
+            summaryDone = true;
+        });
+        QTRY_VERIFY_WITH_TIMEOUT(configDone, 5000);
+        QVERIFY(!summaryDone);
+        QVERIFY(failure);
+        QCOMPARE(failure->status, 0);
+        QVERIFY2(failure->message.contains("did not answer"), qPrintable(failure->message));
+        QTRY_VERIFY_WITH_TIMEOUT(summaryDone, 5000);
+        QVERIFY(!summaryFailure);
     }
 
     void dropsAnswersOfAClosedConnection()

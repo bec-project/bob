@@ -53,9 +53,13 @@ public:
     QByteArray authorization() const { return m_auth; }
     QNetworkAccessManager *network() { return &m_network; }
     QNetworkRequest newRequest(const QString &path, const QUrlQuery &query = {}) const;
+    // How long the server may keep silent on a request it answers at once
+    void setTimeout(int milliseconds) { m_timeoutMs = milliseconds; }
 
+    // Most answers come at once; some only when the work they ask for is done, however long it takes.
+    enum class Answers { AtOnce, WhenDone };
     void request(const QByteArray &method, const QString &path, const QUrlQuery &query, const QJsonValue &body,
-                 ApiCallback done);
+                 ApiCallback done, Answers answers = Answers::AtOnce);
 
     void health(ApiCallback done);
     void sessions(ApiCallback done);
@@ -95,6 +99,7 @@ private:
     QString m_base;
     QByteArray m_auth;
     QNetworkAccessManager m_network;
+    int m_timeoutMs = 60000;
 };
 
 // Normalises the base URL bob prints (http://127.0.0.1:PORT, maybe with a trailing slash).

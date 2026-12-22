@@ -94,6 +94,12 @@ ApplicationWindow {
         id: connecting
         Working {
             text: qsTr("Connecting…")
+            AppButton {
+                text: qsTr("Cancel")
+                small: true
+                variant: "ghost"
+                onClicked: Chat.disconnect()
+            }
         }
     }
 

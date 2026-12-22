@@ -95,6 +95,8 @@ void ChatClient::stop()
     m_log = std::make_shared<EventLog>();
     m_loading.clear();
     m_mcpTimer.stop();
+    m_mcpAsked = false;
+    m_mcpAskAgain = false;
     qDeleteAll(m_resync);
     m_resync.clear();
 }
@@ -305,7 +307,17 @@ void ChatClient::refreshMcp()
 {
     if (!m_api)
         return;
+    if (m_mcpAsked) {
+        m_mcpAskAgain = true;
+        return;
+    }
+    m_mcpAsked = true;
     m_api->mcpStatus(guarded([this](const QJsonValue &value, const std::optional<ApiError> &error) {
+        m_mcpAsked = false;
+        if (m_mcpAskAgain) {
+            m_mcpAskAgain = false;
+            refreshMcp();
+        }
         if (error || value.toObject() == m_mcpStatus)
             return;
         m_mcpStatus = value.toObject();

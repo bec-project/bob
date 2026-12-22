@@ -84,8 +84,8 @@ Chat::Chat(Bob *bob, Prefs *prefs, QObject *parent)
     connect(m_client, &ChatClient::unauthorized, this, [this] {
         disconnect();
         setPhase(QStringLiteral("setup"),
-                 QStringLiteral("The server no longer accepts this password. Paste the connection bob printed "
-                                "for its current launch."));
+                 QStringLiteral("The server no longer accepts this password: bob was restarted and has a new one. "
+                                "Connect to the bob that runs now."));
     });
     connect(m_client, &ChatClient::changed, this, &Chat::onChanged);
     connect(m_client, &ChatClient::sessionDeleted, this, &Chat::onSessionDeleted);
