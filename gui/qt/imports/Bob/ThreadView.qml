@@ -14,6 +14,16 @@ Item {
             list.positionViewAtEnd()
     }
 
+    // almost a view up or down, so a line or two stays for the eye
+    function turnPage(down) {
+        const top = list.originY - list.topMargin
+        const end = list.contentY + list.toEnd()
+        following = false
+        list.scrolledFrom = list.toEnd()
+        list.contentY = Math.max(top, Math.min(end, list.contentY + (down ? 0.9 : -0.9) * list.height))
+        Qt.callLater(list.scrolled)
+    }
+
     // another chat opens at its end
     readonly property string sessionId: Chat.currentId
     onSessionIdChanged: {

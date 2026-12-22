@@ -19,6 +19,13 @@ Item {
     // at most this wide when it floats
     readonly property int floatingWidth: Math.min(340, width)
 
+    // the page keys scroll the chat, wherever the focus is
+    Keys.onPressed: event => {
+        event.accepted = event.key === Qt.Key_PageUp || event.key === Qt.Key_PageDown
+        if (event.accepted)
+            thread.turnPage(event.key === Qt.Key_PageDown)
+    }
+
     RowLayout {
         anchors.fill: parent
         spacing: 0
@@ -65,6 +72,7 @@ Item {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 ThreadView {
+                    id: thread
                     width: parent.width
                     anchors.top: parent.top
                     anchors.bottom: todos.top
