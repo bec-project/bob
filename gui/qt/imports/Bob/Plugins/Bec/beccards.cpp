@@ -178,6 +178,12 @@ QString text(const QJsonValue &value)
     }
 }
 
+// At most `length` characters of a text, with an ellipsis where the rest was
+QString shortened(const QString &text, qsizetype length)
+{
+    return text.size() > length ? text.left(length).trimmed() + QStringLiteral("…") : text;
+}
+
 QString underscoresToSpaces(QString name)
 {
     return name.replace(QLatin1Char('_'), QLatin1Char(' '));
@@ -558,7 +564,7 @@ void logsCard(Card &card, const QJsonObject &data)
         const double count = toNumber(orElse(entry.value("count"), 1));
         const QString repeat = count > 1 ? QStringLiteral(" ×") + str(entry.value("count")) : QString();
         append(card, "lines", QJsonObject{
-            {"text", str(orElse(entry.value("message"), QString())).left(400)},
+            {"text", shortened(str(orElse(entry.value("message"), QString())), 400)},
             {"tone", levelTone.value(str(entry.value("level")), QStringLiteral("neutral"))},
             {"meta", str(orElse(entry.value("service"), QString())) + " · " + str(orElse(entry.value("level"), QString())) + repeat
                          + " · " + localTime(entry.value("last"))}});
@@ -612,7 +618,7 @@ void docsCard(Card &card, const QJsonObject &data)
             {"title", str(orElse(result.value("title"), orElse(result.value("path"), QString())))},
             {"subtitle", str(orElse(result.value("heading"), QString()))},
             {"url", str(orElse(result.value("url"), QString()))},
-            {"snippet", str(orElse(result.value("snippet"), QString())).left(240)}});
+            {"snippet", shortened(str(orElse(result.value("snippet"), QString())), 240)}});
     }
 }
 
@@ -972,7 +978,7 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
     for (const char *key : {"scan_number", "scan_id", "request_id"}) {
         const QJsonValue value = result.value(QLatin1String(key));
         if (given(value))
-            append(card, "stats", QJsonObject{{"label", underscoresToSpaces(QString::fromLatin1(key))}, {"value", str(value).left(13)}});
+            append(card, "stats", QJsonObject{{"label", underscoresToSpaces(QString::fromLatin1(key))}, {"value", shortened(str(value), 13)}});
     }
     for (const QJsonValue &entry : array(result.value("alarms"))) {
         const QJsonObject alarm = entry.toObject();

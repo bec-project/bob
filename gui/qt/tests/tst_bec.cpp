@@ -193,6 +193,16 @@ private slots:
         QVERIFY(line.value("meta").toString().startsWith("ScanServer · ERROR ×3"));
     }
 
+    void marksWhereALongTextIsCut()
+    {
+        const QString line = QStringLiteral("word ").repeated(100);
+        const QJsonObject logs = buildCard("bec_logs", QJsonObject{{"summary", "s"}, {"data", QJsonObject{{"entries", QJsonArray{
+            QJsonObject{{"message", line}, {"level", "ERROR"}}, QJsonObject{{"message", "short"}, {"level", "ERROR"}}}}}}});
+        const QJsonArray lines = logs.value("lines").toArray();
+        QCOMPARE(lines[0].toObject().value("text").toString(), line.left(399) + QStringLiteral("…"));
+        QCOMPARE(lines[1].toObject().value("text").toString(), QString("short"));
+    }
+
     // the server's times are UTC
     void showsTimesOnThisComputersClock()
     {
