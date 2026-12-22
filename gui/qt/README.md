@@ -18,8 +18,14 @@ starts: the first app a user opens starts their bob, and later ones join it.
   Downloads.
 - **Earlier prompts**: *Up* on the composer's first line steps back through the chat's prompts,
   *Down* forward again.
+- **Keyboard**: *Tab* reaches every control, *Page Up* and *Page Down* in the composer scroll the
+  chat, and Ctrl+Enter (⌘↵ on macOS) allows the oldest permission request once.
 - **MCP servers**: one chip per server in the header, coloured by its state; a server that is not
   connected connects again when clicked.
+
+bob lets OpenCode use the tools of its MCP servers and none of OpenCode's own, without asking (see
+[the sandbox](../../launcher/sandbox/README.md#filesystem)). Sub-agents, approvals, the plan and
+workspace changes therefore appear only with an OpenCode server whose permission rules allow them.
 
 The window talks to OpenCode directly over HTTP (REST with Basic auth and the `/event` stream).
 The C++ side holds the lease on bob: it runs `bob-manager --config bob.toml`, connects to the
