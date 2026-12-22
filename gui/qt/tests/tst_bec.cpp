@@ -379,6 +379,9 @@ private slots:
         QTest::newRow("rejected") << QByteArray(R"({"submitted": true, "accepted": false, "guard_message": "locked"})")
                                   << "The scan server rejected the scan: locked" << "error";
         QTest::newRow("refused") << QByteArray(R"({"submitted": false, "error": "unknown scan type 'x'"})") << "unknown scan type 'x'" << "error";
+        QTest::newRow("refused like the other tools") << QByteArray(R"({"ok": false, "summary": "Refused by the beamline policy."})")
+                                                      << "Refused by the beamline policy." << "error";
+        QTest::newRow("no reason") << QByteArray(R"({"submitted": false})") << "The scan was not submitted." << "error";
     }
     void wordsTheSubmissionResult()
     {
@@ -386,6 +389,24 @@ private slots:
         const QJsonObject card = scanResultCard(json(result), "scans.acquire()");
         QTEST(card.value("summary").toString(), "summary");
         QTEST(card.value("tone").toString(), "tone");
+    }
+
+    void findsTheSubmissionInTheAnswer()
+    {
+        const auto summary = [](const QString &answer) {
+            return toolView("bec_run_scan", "completed", QJsonObject(), answer).value("summary").toString();
+        };
+        QCOMPARE(summary(R"({"submitted": true, "scan_number": 3})"), QString("Scan #3 is in the queue."));
+        QCOMPARE(summary(R"({"ok": true, "summary": "s", "data": {"submitted": true, "scan_number": 3}})"), QString("Scan #3 is in the queue."));
+        QCOMPARE(summary(output("bec_unreachable")), unreachable(parseToolResult(output("bec_unreachable"))));
+
+        const QJsonObject refused = toolView("bec_run_scan", "completed", json(R"({"scan": "acquire"})"),
+            QString(R"({"ok": false, "summary": "Refused by the beamline policy.", "data": {}, "findings": ["Error: scans are off. Next: bec_queue()."]})"));
+        QCOMPARE(refused.value("summary").toString(), QString("Refused by the beamline policy."));
+        QCOMPARE(refused.value("tone").toString(), QString("error"));
+        const QJsonObject card = refused.value("card").toObject();
+        QCOMPARE(card.value("findings").toArray().first().toObject().value("next").toString(), QString("bec_queue()"));
+        QCOMPARE(card.value("code").toObject().value("text").toString(), QString("scans.acquire()"));
     }
 
     void showsAFailedScansAlarmsAndFile()

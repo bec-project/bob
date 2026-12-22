@@ -995,7 +995,7 @@ QJsonObject scanResultCard(const QJsonObject &result, const QString &callText)
         summary = ("The scan server rejected the scan: " + str(orElse(result.value("guard_message"), QString()))).trimmed();
     } else {
         tone = QStringLiteral("error");
-        summary = str(orElse(result.value("error"), QStringLiteral("The scan was not submitted.")));
+        summary = str(orElse(result.value("error"), orElse(result.value("summary"), QStringLiteral("The scan was not submitted."))));
     }
     Card card = emptyCard("bec_run_scan", "Scan", summary, tone);
     if (!callText.isEmpty())
@@ -1054,15 +1054,19 @@ QJsonObject toolView(const QString &tool, const QString &status, const QJsonValu
     if (tool == QStringLiteral("bec_run_scan")) {
         const QString callText = formatScanCall(input.toObject());
         // the submission's outcome: in a tool_result()'s data, or the output itself
-        QJsonValue raw = result.value("data");
-        if (!truthy(raw))
-            raw = output.isString() ? QJsonValue(QJsonDocument::fromJson(output.toString().toUtf8()).object()) : output;
-        if (raw.toObject().isEmpty()) {
+        QJsonObject raw = object(result.value("data"));
+        if (!raw.contains("submitted"))
+            raw = output.isString() ? QJsonDocument::fromJson(output.toString().toUtf8()).object() : object(output);
+        if (raw.isEmpty()) {
             if (!callText.isEmpty())
                 view.insert("summary", callText);
             return view;
         }
-        const QJsonObject scan = scanResultCard(raw.toObject(), callText);
+        QJsonObject scan = scanResultCard(raw, callText);
+        QJsonArray found = findings(result);
+        for (const QJsonValue &alarm : array(scan.value("findings")))
+            found.append(alarm);
+        scan.insert("findings", found);
         view.insert("summary", scan.value("summary"));
         view.insert("tone", scan.value("tone"));
         view.insert("card", scan);
