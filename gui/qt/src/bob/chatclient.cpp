@@ -436,6 +436,10 @@ void ChatClient::loadChanges(const QString &sessionID)
     if (!api || !m_data.messages.contains(sessionID))
         return;
     const QList<MessageEntry> entries = m_data.messages.value(sessionID);
+    // what a prompt changed stays known when it cannot be asked again
+    QHash<QString, QJsonArray> known;
+    for (const PromptChanges &change : m_data.changes.value(sessionID))
+        known.insert(change.messageID, change.files);
     QList<PromptChanges> prompts;
     for (const Turn &turn : groupTurns(entries)) {
         if (turn.user < 0)
@@ -446,13 +450,15 @@ void ChatClient::loadChanges(const QString &sessionID)
                 patched = patched || str(part, "type") == QStringLiteral("patch");
         }
         if (patched)
-            prompts << PromptChanges{turn.id, promptText(entries[turn.user]), {}};
+            prompts << PromptChanges{turn.id, promptText(entries[turn.user]), known.value(turn.id)};
     }
     auto collected = std::make_shared<QList<PromptChanges>>(prompts);
+    auto failure = std::make_shared<std::optional<ApiError>>();
     auto gather = std::make_shared<Gather>();
     gather->left = int(prompts.size()) + 1;
-    gather->done = [this, api, sessionID, collected] {
-        if (!current(api))
+    gather->done = [this, api, sessionID, collected, failure] {
+        // the chat may be deleted by now
+        if (!current(api) || !m_data.messages.contains(sessionID))
             return;
         QList<PromptChanges> changes;
         for (const PromptChanges &change : *collected) {
@@ -461,10 +467,15 @@ void ChatClient::loadChanges(const QString &sessionID)
         }
         m_data.changes.insert(sessionID, changes);
         emit changed(sessionID, EventEffect::Changes);
+        if (*failure)
+            emit failed(**failure);
     };
     for (int i = 0; i < prompts.size(); ++i) {
-        api->diff(sessionID, prompts[i].messageID, [collected, gather, i](const QJsonValue &value, const std::optional<ApiError> &) {
-            (*collected)[i].files = value.toArray();
+        api->diff(sessionID, prompts[i].messageID, [collected, failure, gather, i](const QJsonValue &value, const std::optional<ApiError> &error) {
+            if (!error)
+                (*collected)[i].files = value.toArray();
+            else if (error->status != 404)
+                *failure = error;
             gather->finish();
         });
     }

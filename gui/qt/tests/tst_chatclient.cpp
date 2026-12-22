@@ -397,6 +397,14 @@ private slots:
         QTest::qWait(100);
         QCOMPARE(server.requests.count(messagesRequest), 2);
         QCOMPARE(server.requests.count(diffRequest), 2);
+
+        // what is known stays when it cannot be asked again
+        server.failures[diffRequest] = 500;
+        QSignalSpy failed(&client, &ChatClient::failed);
+        client.loadExtras("ses_1");
+        QVERIFY(failed.wait(5000));
+        QCOMPARE(client.data().changes.value("ses_1").size(), 1);
+        QCOMPARE(client.data().changes.value("ses_1").first().files.size(), 1);
     }
 
     void opensWithoutWaitingForTheMcpServers()
