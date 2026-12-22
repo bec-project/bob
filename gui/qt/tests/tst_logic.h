@@ -30,5 +30,6 @@ private slots:
     void buildsTheThreadsRows();
     void opensACompactionSummaryOntoAllItsParts();
     void showsAnEmptyChatAndASubAgentsSteps();
+    void keepsTheChatListsRowsWhenTheOrderChanges();
     void readsAndSavesSettings();
 };

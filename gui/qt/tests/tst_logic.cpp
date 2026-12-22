@@ -5,9 +5,11 @@
 #include "connection.h"
 #include "eventstream.h"
 #include "sessiondata.h"
+#include "sessionlistmodel.h"
 #include "threadmodel.h"
 #include "turns.h"
 
+#include <QAbstractItemModelTester>
 #include <QJsonDocument>
 #include <QSignalSpy>
 #include <QTemporaryDir>
@@ -444,6 +446,56 @@ void TestLogic::showsAnEmptyChatAndASubAgentsSteps()
     entries << step;
     steps.update(input);
     QCOMPARE(kinds(steps), (QStringList{"markdown", "stopped"}));
+}
+
+void TestLogic::keepsTheChatListsRowsWhenTheOrderChanges()
+{
+    SessionListModel model;
+    QAbstractItemModelTester tester(&model, QAbstractItemModelTester::FailureReportingMode::QtTest);
+    QSignalSpy resets(&model, &QAbstractItemModel::modelReset);
+    QSignalSpy counts(&model, &SessionListModel::countChanged);
+    auto rows = [](const QStringList &ids) {
+        QList<SessionListModel::Row> list;
+        for (const QString &id : ids)
+            list << SessionListModel::Row{id, QStringLiteral("Chat ") + id};
+        return list;
+    };
+    auto ids = [&model] {
+        QStringList list;
+        for (int i = 0; i < model.count(); ++i)
+            list << model.index(i).data(SessionListModel::IdRole).toString();
+        return list;
+    };
+    const QStringList letters{"a", "b", "c", "d", "e"};
+    model.update(rows(letters));
+    QCOMPARE(ids(), letters);
+    QCOMPARE(counts.size(), 1);
+
+    // the chat that got a message moves to the top
+    const QPersistentModelIndex d = model.index(3);
+    model.update(rows({"d", "a", "b", "c", "e"}));
+    QCOMPARE(ids(), (QStringList{"d", "a", "b", "c", "e"}));
+    QCOMPARE(d.row(), 0);
+    QCOMPARE(counts.size(), 1);
+    // new, deleted, moved and renamed ones at once
+    QList<SessionListModel::Row> mixed = rows({"f", "c", "d", "g", "e"});
+    mixed[2].title = QStringLiteral("Renamed");
+    model.update(mixed);
+    QCOMPARE(ids(), (QStringList{"f", "c", "d", "g", "e"}));
+    QCOMPARE(d.row(), 2);
+    QCOMPARE(d.data(SessionListModel::TitleRole).toString(), QStringLiteral("Renamed"));
+    model.update({});
+    QCOMPARE(model.count(), 0);
+    QVERIFY(!d.isValid());
+    QCOMPARE(resets.size(), 0);
+
+    // a search starts at the top of its own list, which stays filtered
+    model.update(mixed);
+    model.setQuery(QStringLiteral(" chat "));
+    QCOMPARE(resets.size(), 1);
+    QCOMPARE(ids(), (QStringList{"f", "c", "g", "e"}));
+    model.update(rows(letters));
+    QCOMPARE(ids(), letters);
 }
 
 // ---------- bob's settings ----------

@@ -1,5 +1,7 @@
 #include "sessionlistmodel.h"
 
+#include "rowsync.h"
+
 int SessionListModel::rowCount(const QModelIndex &parent) const
 {
     return parent.isValid() ? 0 : int(m_rows.size());
@@ -39,40 +41,29 @@ void SessionListModel::setQuery(const QString &query)
         return;
     m_query = query;
     emit queryChanged();
-    apply();
+    // another list: the view starts at its top
+    beginResetModel();
+    m_rows = matching();
+    endResetModel();
+    emit countChanged();
 }
 
 void SessionListModel::update(const QList<Row> &all)
 {
     m_all = all;
-    apply();
+    const qsizetype before = m_rows.size();
+    syncRows(this, m_rows, matching());
+    if (m_rows.size() != before)
+        emit countChanged();
 }
 
-void SessionListModel::apply()
+QList<SessionListModel::Row> SessionListModel::matching() const
 {
     const QString needle = m_query.trimmed();
-    QList<Row> next;
+    QList<Row> rows;
     for (const Row &row : m_all) {
         if (needle.isEmpty() || row.title.contains(needle, Qt::CaseInsensitive))
-            next << row;
+            rows << row;
     }
-    bool sameOrder = next.size() == m_rows.size();
-    for (qsizetype i = 0; sameOrder && i < next.size(); ++i)
-        sameOrder = next[i].id == m_rows[i].id;
-    if (!sameOrder) {
-        // a new order (a chat moved to the top): start over rather than animating every row
-        const bool countChanges = next.size() != m_rows.size();
-        beginResetModel();
-        m_rows = next;
-        endResetModel();
-        if (countChanges)
-            emit countChanged();
-        return;
-    }
-    for (qsizetype i = 0; i < next.size(); ++i) {
-        if (!(next[i] == m_rows[i])) {
-            m_rows[i] = next[i];
-            emit dataChanged(index(int(i)), index(int(i)));
-        }
-    }
+    return rows;
 }

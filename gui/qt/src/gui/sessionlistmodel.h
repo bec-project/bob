@@ -52,7 +52,11 @@ signals:
     void countChanged();
 
 private:
-    void apply();
+    template <typename M, typename R>
+    friend void syncRows(M *model, QList<R> &rows, const QList<R> &next);
+
+    // The rows of m_all that match the query
+    QList<Row> matching() const;
 
     QString m_query;
     QList<Row> m_all;
