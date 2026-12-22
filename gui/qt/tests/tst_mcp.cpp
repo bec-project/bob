@@ -192,7 +192,12 @@ private slots:
 
     void saysWhenTheServerIsNotThere()
     {
-        McpClient client(QUrl("http://127.0.0.1:9/mcp"), {});
+        QString gone;
+        {
+            FakeMcpServer server;
+            gone = server.url();
+        }
+        McpClient client(QUrl(gone), {});
         Answer answer;
         client.tools(into(answer));
         QTRY_VERIFY(answer.done);
