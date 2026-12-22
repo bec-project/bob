@@ -231,6 +231,44 @@ private slots:
         QCOMPARE(chips(ping, "stats"), QStringList({"services: 4", "clients: 2"}));
     }
 
+    void listsTheScansAndExplainsOne()
+    {
+        QCOMPARE(row(card("bec_scans"), 0), QStringList({"acquire", "A simple acquisition at the current position."}));
+
+        const QJsonObject help = card("bec_scan_help");
+        QCOMPARE(help.value("title").toString(), QString("Scan · line_scan"));
+        QCOMPARE(chips(help, "badges"), QStringList({"pass (device, start, stop) as a group, at least 1 time: neutral"}));
+        QCOMPARE(row(help, 3), QStringList({"steps", "int", "required", "steps · > 0"}));
+        QCOMPARE(row(help, 5), QStringList({"exp_time", "float", "optional", "Exposure time in seconds · default 0, s, >= 0"}));
+        QCOMPARE(help.value("code").toObject().value("text").toString(),
+                 QString("scans.line_scan(dev.samx, -1.0, 1.0, steps=10, relative=True)"));
+    }
+
+    void linksTheDocumentationPages()
+    {
+        const QJsonArray links = card("bec_docs_search").value("links").toArray();
+        QCOMPARE(links.size(), 5);
+        const QJsonObject page = links.first().toObject();
+        QCOMPARE(page.value("title").toString(), QString("Run Your First Scan"));
+        QCOMPARE(page.value("subtitle").toString(), QString("1. Submit a simple line scan"));
+        QCOMPARE(page.value("url").toString(),
+                 QString("https://bec-project.github.io/bec_docs/getting-started/quick-start/04-run-your-first-scan.html"));
+        QVERIFY(page.value("snippet").toString().startsWith("Run a short line scan"));
+    }
+
+    void showsADiagnosisInNumbers()
+    {
+        QCOMPARE(chips(card("bec_diagnose"), "stats"),
+                 QStringList({"services up: 7/7", "devices: 216", "primary queue: RUNNING"}));
+
+        const QJsonObject device = card("bec_device_diagnose");
+        QCOMPARE(chips(device, "badges"), QStringList({"enabled: ok"}));
+        QCOMPARE(device.value("gauge").toObject().value("value").toString(), QString("5.005"));
+        const QJsonObject note = device.value("findings").toArray().first().toObject();
+        QCOMPARE(note.value("severity").toString(), QString("info"));
+        QCOMPARE(note.value("next").toString(), QString("bec_device_read(device=\"samx\")"));
+    }
+
     void describesADeviceByWhatIsSet()
     {
         const QJsonObject device = buildCard("bec_device_info", json(R"({"summary": "s", "data": {
