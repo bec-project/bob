@@ -71,9 +71,11 @@ struct EventEffect
 // Applies one server event.
 EventEffect applyEvent(SessionData &data, const QJsonObject &event);
 
-// Drops the requests of sessions that stopped: OpenCode goes on listing what a stopped answer asked,
+// Drops the requests of answers that stopped: OpenCode goes on listing what a stopped answer asked,
 // and sends no event for it, but nothing waits for the reply any more. Says whether there were any.
-bool dropRequests(SessionData &data, const std::function<bool(const QString &sessionID)> &stopped);
+bool dropRequests(SessionData &data, const std::function<bool(const QJsonObject &request)> &stopped);
+// Whether the step that sent a request is over, as far as its session's messages are loaded.
+bool isAskerOver(const SessionData &data, const QJsonObject &request);
 
 // Adds a session as the server describes it. Says whether it is a chat, not a sub-agent's session.
 bool addSession(SessionData &data, const QJsonObject &info);

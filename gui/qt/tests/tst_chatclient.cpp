@@ -150,15 +150,35 @@ private slots:
     // OpenCode goes on listing what a stopped answer asked.
     void ignoresRequestsNothingWaitsFor()
     {
+        auto asked = [](const QString &id, const QString &sessionID, const QString &messageID) {
+            return QJsonObject{{"id", id}, {"sessionID", sessionID}, {"tool", QJsonObject{{"messageID", messageID}}}};
+        };
+        auto step = [](const QString &id, const QJsonObject &time) {
+            return QJsonObject{{"info", QJsonObject{{"id", id}, {"sessionID", "ses_1"}, {"role", "assistant"}, {"time", time}}}};
+        };
         FakeOpencode server;
         server.answers["GET /session/status"] = QJsonObject{{"ses_1", QJsonObject{{"type", "busy"}}}};
-        server.answers["GET /permission"] = QJsonArray{QJsonObject{{"id", "per_1"}, {"sessionID", "ses_1"}},
-                                                       QJsonObject{{"id", "per_2"}, {"sessionID", "ses_2"}}};
-        server.answers["GET /question"] = QJsonArray{QJsonObject{{"id", "que_1"}, {"sessionID", "ses_2"}}};
+        server.answers["GET /permission"] = QJsonArray{asked("per_1", "ses_1", "msg_1"), asked("per_2", "ses_2", "msg_9")};
+        server.answers["GET /question"] = QJsonArray{asked("que_1", "ses_2", "msg_9"), asked("que_2", "ses_1", "msg_2")};
+        server.answers[messagesRequest] = QJsonArray{step("msg_2", {{"created", 1}})};
         ChatClient client;
         QVERIFY(openOn(client, server));
         QCOMPARE(client.data().permissions.keys(), QStringList{"per_1"});
-        QVERIFY(client.data().questions.isEmpty());
+        QCOMPARE(client.data().questions.keys(), QStringList{"que_2"});
+
+        // the chat's messages say that another answer runs now
+        QTRY_VERIFY_WITH_TIMEOUT(client.data().messages.contains("ses_1"), 5000);
+        server.answers[messagesRequest] = QJsonArray{step("msg_1", {{"created", 1}, {"completed", 2}}), step("msg_2", {{"created", 3}})};
+        client.loadMessages("ses_1");
+        QTRY_VERIFY_WITH_TIMEOUT(client.data().permissions.isEmpty(), 5000);
+        QCOMPARE(client.data().questions.keys(), QStringList{"que_2"});
+        // and the lists bring what it asked back
+        server.dropStreams();
+        QTRY_COMPARE_WITH_TIMEOUT(server.requests.count("GET /permission"), 2, 5000);
+        QTRY_COMPARE_WITH_TIMEOUT(client.stream(), QStringLiteral("open"), 5000);
+        QTest::qWait(100);
+        QVERIFY(client.data().permissions.isEmpty());
+        QCOMPARE(client.data().questions.keys(), QStringList{"que_2"});
     }
 
     void takesTheListsAgainAfterTheStreamDropped()

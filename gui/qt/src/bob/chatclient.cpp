@@ -287,15 +287,18 @@ void ChatClient::refreshLists(std::function<void(bool, const QString &)> done)
             m_data.permissions = byId(*results->permissions);
         if (results->questions)
             m_data.questions = byId(*results->questions);
-        if (results->status)
-            dropRequests(m_data, [this](const QString &id) { return isIdle(m_data.status.value(id)); });
+        dropRequests(m_data, [this, known = results->status.has_value()](const QJsonObject &request) {
+            return (known && isIdle(m_data.status.value(str(request, "sessionID")))) || isAskerOver(m_data, request);
+        });
         for (const QJsonObject &event : *since) {
             if (changesLists(event))
                 applyEvent(m_data, event);
         }
-        // the messages of a session that asks for permission hold the call it asks for
-        for (const QJsonObject &request : std::as_const(m_data.permissions))
-            needMessages(str(request, "sessionID"));
+        // the messages of a session that asks hold the call it asks for, and say whether that goes on
+        for (const auto &requests : {m_data.permissions, m_data.questions}) {
+            for (const QJsonObject &request : requests)
+                needMessages(str(request, "sessionID"));
+        }
         emit changed(QString(), EventEffect::Sessions | EventEffect::Status | EventEffect::Requests);
         done(results->sessions.has_value(), results->error);
     };
@@ -409,6 +412,9 @@ void ChatClient::loadMessages(const QString &sessionID)
                     applyEvent(m_data, event);
             }
             keepStreamedText(m_data.messages[sessionID], before);
+            dropRequests(m_data, [&](const QJsonObject &request) {
+                return str(request, "sessionID") == sessionID && isAskerOver(m_data, request);
+            });
             if (sessionID == m_focus)
                 loadChanges(sessionID);
         }

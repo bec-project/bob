@@ -43,7 +43,7 @@ int setStatus(SessionData &data, const QString &sessionID, const QJsonObject &st
 {
     data.status.insert(sessionID, status);
     if (isIdle(status)) {
-        const bool dropped = dropRequests(data, [&](const QString &id) { return id == sessionID; });
+        const bool dropped = dropRequests(data, [&](const QJsonObject &request) { return str(request, "sessionID") == sessionID; });
         return EventEffect::Status | (dropped ? EventEffect::Requests : EventEffect::None);
     }
     // whoever made the chat go on, its last error is over
@@ -53,11 +53,18 @@ int setStatus(SessionData &data, const QString &sessionID, const QJsonObject &st
 
 }  // namespace
 
-bool dropRequests(SessionData &data, const std::function<bool(const QString &)> &stopped)
+bool dropRequests(SessionData &data, const std::function<bool(const QJsonObject &)> &stopped)
 {
-    auto ofStopped = [&](const auto &request) { return stopped(str(request.value(), "sessionID")); };
+    auto ofStopped = [&](const auto &request) { return stopped(request.value()); };
     const qsizetype dropped = data.permissions.removeIf(ofStopped) + data.questions.removeIf(ofStopped);
     return dropped > 0;
+}
+
+bool isAskerOver(const SessionData &data, const QJsonObject &request)
+{
+    const QList<MessageEntry> entries = data.messages.value(str(request, "sessionID"));
+    const qsizetype index = indexOfMessage(entries, str(request.value(QStringLiteral("tool")).toObject(), "messageID"));
+    return index != -1 && isOver(entries[index].info);
 }
 
 bool addSession(SessionData &data, const QJsonObject &info)
@@ -156,7 +163,7 @@ EventEffect applyEvent(SessionData &data, const QJsonObject &event)
         data.changes.remove(id);
         data.todos.remove(id);
         data.errors.remove(id);
-        dropRequests(data, [&](const QString &asking) { return asking == id; });
+        dropRequests(data, [&](const QJsonObject &request) { return str(request, "sessionID") == id; });
         effect.areas = EventEffect::Sessions | EventEffect::Messages | EventEffect::Status | EventEffect::Changes
             | EventEffect::Todos | EventEffect::Errors | EventEffect::Requests;
         effect.sessionID = id;
