@@ -78,7 +78,7 @@ QString noThinkingVariant(const QJsonObject &model);
 // "now", "5m", "3h", "2d" or a date, for the chat list.
 QString relativeTime(double ms, double now);
 // Today, Yesterday, This week, or the month, for grouping the chat list.
-QString dayGroup(double ms, const QDateTime &now);
+QString dayGroup(double ms, const QDate &today);
 
 // Keeps a dragged width in its limits; where there is less room than min, it stays at min.
 int clampWidth(double width, int min, int max);

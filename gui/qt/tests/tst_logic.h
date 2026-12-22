@@ -8,6 +8,10 @@ class TestLogic : public QObject
 {
     Q_OBJECT
 
+public:
+    // PSI's time zone, spelled out so that it needs no time zone database
+    static void initMain() { qputenv("TZ", "CET-1CEST,M3.5.0,M10.5.0/3"); }
+
 private slots:
     void readsTheConnectionBobPrints();
     void splitsTheEventStream();
@@ -22,6 +26,7 @@ private slots:
     void takesTheChatsOwnPrompts();
     void stepsThroughEarlierPrompts();
     void exportsTheChatAsMarkdown();
+    void groupsChatsByDay();
     void numbersADownloadThatExists();
     void keepsADraggedWidthInTheWindow();
     void splitsCodeBlocksOutOfMarkdown();

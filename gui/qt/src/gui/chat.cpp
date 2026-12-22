@@ -399,7 +399,7 @@ void Chat::flush()
             waiting.insert(str(request, "sessionID"));
         for (const QJsonObject &request : m_client->data().questions)
             waiting.insert(str(request, "sessionID"));
-        const QDateTime clock = QDateTime::currentDateTime();
+        const QDate today = QDate::currentDate();
         QList<SessionListModel::Row> rows;
         for (const QJsonObject &session : sortedSessions(m_client->data().sessions)) {
             const QString id = str(session, "id");
@@ -408,7 +408,7 @@ void Chat::flush()
             rows << SessionListModel::Row{id,
                                           str(session, "title"),
                                           updated,
-                                          ChatLogic::dayGroup(updated, clock),
+                                          ChatLogic::dayGroup(updated, today),
                                           type == QStringLiteral("busy") || type == QStringLiteral("retry"),
                                           waiting.contains(id)};
         }

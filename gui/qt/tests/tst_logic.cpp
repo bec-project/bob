@@ -286,6 +286,21 @@ void TestLogic::exportsTheChatAsMarkdown()
     QCOMPARE(ChatLogic::exportFileName({}), QStringLiteral("chat.md"));
 }
 
+void TestLogic::groupsChatsByDay()
+{
+    // the clocks went forward the night before: that day had 23 hours
+    auto group = [](const QDate &day, const QTime &time) {
+        return ChatLogic::dayGroup(double(QDateTime(day, time).toMSecsSinceEpoch()), QDate(2026, 3, 30));
+    };
+    QCOMPARE(group(QDate(2026, 3, 30), QTime(0, 0)), QStringLiteral("Today"));
+    QCOMPARE(group(QDate(2026, 3, 30), QTime(9, 1)), QStringLiteral("Today"));
+    QCOMPARE(group(QDate(2026, 3, 29), QTime(23, 59)), QStringLiteral("Yesterday"));
+    QCOMPARE(group(QDate(2026, 3, 29), QTime(0, 0)), QStringLiteral("Yesterday"));
+    QCOMPARE(group(QDate(2026, 3, 28), QTime(23, 30)), QStringLiteral("This week"));
+    QCOMPARE(group(QDate(2026, 3, 24), QTime(0, 0)), QStringLiteral("This week"));
+    QCOMPARE(group(QDate(2026, 3, 23), QTime(23, 59)), QStringLiteral("March 2026"));
+}
+
 void TestLogic::numbersADownloadThatExists()
 {
     QTemporaryDir dir;

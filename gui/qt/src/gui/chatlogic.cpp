@@ -362,19 +362,20 @@ QString relativeTime(double ms, double now)
         return QStringLiteral("%1h").arg(qint64(seconds / 3600));
     if (seconds < 7 * 86400)
         return QStringLiteral("%1d").arg(qint64(seconds / 86400));
-    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms)).date(), QStringLiteral("MMM d"));
+    return QLocale::c().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms)).date(), QStringLiteral("MMM d"));
 }
 
-QString dayGroup(double ms, const QDateTime &now)
+QString dayGroup(double ms, const QDate &today)
 {
-    const double start = QDateTime(now.date(), QTime(0, 0), now.timeZone()).toMSecsSinceEpoch();
-    if (ms >= start)
+    const QDate day = QDateTime::fromMSecsSinceEpoch(qint64(ms)).date();
+    const qint64 ago = day.daysTo(today);
+    if (ago <= 0)
         return QStringLiteral("Today");
-    if (ms >= start - 86400000.0)
+    if (ago == 1)
         return QStringLiteral("Yesterday");
-    if (ms >= start - 6 * 86400000.0)
+    if (ago < 7)
         return QStringLiteral("This week");
-    return QLocale().toString(QDateTime::fromMSecsSinceEpoch(qint64(ms)).date(), QStringLiteral("MMMM yyyy"));
+    return QLocale::c().toString(day, QStringLiteral("MMMM yyyy"));
 }
 
 int clampWidth(double width, int min, int max)
