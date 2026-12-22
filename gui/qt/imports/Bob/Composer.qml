@@ -12,18 +12,17 @@ Item {
     // set while the app, not the user, changes the text
     property bool setting: false
 
-    function setText(text) {
+    function showDraft() {
+        if (input.text === Chat.draft)
+            return
         setting = true
-        input.text = text
+        input.text = Chat.draft
         input.cursorPosition = input.length
         setting = false
     }
     function submit() {
-        const value = input.text.trim()
-        if (!value || !ready)
-            return
-        setText("")
-        Chat.send(value, true)
+        if (ready)
+            Chat.sendDraft()
     }
     function step(up) {
         if (input.selectedText !== "")
@@ -31,27 +30,26 @@ Item {
         // only from the first (Up) or last (Down) line as shown, wrapped lines included
         const caret = input.positionToRectangle(input.cursorPosition).y
         const edge = input.positionToRectangle(up ? 0 : input.length).y
-        if (up ? caret > edge : caret < edge)
-            return false
-        const next = Chat.recall(up, input.text)
-        if (next.text === undefined)
-            return false
-        setText(next.text)
-        return true
+        return (up ? caret <= edge : caret >= edge) && Chat.recall(up)
     }
 
     implicitHeight: column.implicitHeight + 22
 
     Connections {
         target: Chat
-        function onComposerRequest(text, replace) {
-            composer.setText(replace || !input.text.trim() ? text : input.text.trimEnd() + "\n" + text)
+        function onDraftChanged() {
+            composer.showDraft()
+        }
+        function onComposeRequested() {
             input.forceActiveFocus()
         }
     }
     readonly property string sessionId: Chat.currentId
     onSessionIdChanged: input.forceActiveFocus()
-    Component.onCompleted: input.forceActiveFocus()
+    Component.onCompleted: {
+        showDraft()
+        input.forceActiveFocus()
+    }
 
     ColumnLayout {
         id: column
@@ -120,7 +118,7 @@ Item {
                         placeholderTextColor: Theme.text3
                         font.pixelSize: 14
                         background: null
-                        onTextChanged: if (!composer.setting) Chat.endRecall()
+                        onTextChanged: if (!composer.setting) Chat.draft = text
                         Keys.onPressed: (event) => {
                             const plain = !(event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))
                             if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && plain && !inputMethodComposing) {

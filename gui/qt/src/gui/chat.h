@@ -8,9 +8,10 @@
 #include <QHash>
 #include <QObject>
 #include <QQmlEngine>
-#include <QSet>
 #include <QTimer>
 #include <QVariantList>
+
+#include <functional>
 
 class Bob;
 class Prefs;
@@ -47,6 +48,8 @@ class Chat : public QObject
     Q_PROPERTY(bool running READ running NOTIFY currentChanged)
     // Totals for the open chat; empty without messages
     Q_PROPERTY(QVariantMap usage READ usage NOTIFY usageChanged)
+    // What the composer holds: one draft for all chats, which outlives a reconnect
+    Q_PROPERTY(QString draft READ draft WRITE setDraft NOTIFY draftChanged)
 
     // [{key, label}] of every model OpenCode offers
     Q_PROPERTY(QVariantList modelOptions READ modelOptions NOTIFY modelsChanged)
@@ -96,6 +99,8 @@ public:
     QString revertID() const;
     bool running() const;
     QVariantMap usage() const { return m_usage; }
+    QString draft() const { return m_draft; }
+    void setDraft(const QString &text);
     QVariantList modelOptions() const;
     QString activeModel() const { return activeModelRef().key(); }
     QString activeModelLabel() const;
@@ -121,9 +126,10 @@ public:
     Q_INVOKABLE void disconnect();
     // Opens a chat; an empty id starts a new one.
     Q_INVOKABLE void selectSession(const QString &id);
-    // Sends a prompt to the open chat, or to a new one. `typed` prompts (from the composer) are
-    // remembered for Up in a new chat; suggestions and plugins' prompts are not.
-    Q_INVOKABLE void send(const QString &text, bool typed = false);
+    // Sends the draft to the open chat, or to a new one. It comes back when that fails.
+    Q_INVOKABLE void sendDraft();
+    // Sends a prompt the user did not write: a suggestion or a plugin's.
+    Q_INVOKABLE void send(const QString &text);
     Q_INVOKABLE void abort();
     Q_INVOKABLE void renameSession(const QString &id, const QString &title);
     Q_INVOKABLE void deleteSession(const QString &id);
@@ -137,6 +143,8 @@ public:
     // Undoes a user message and everything after it, workspace files included.
     Q_INVOKABLE void revert(const QString &messageID);
     Q_INVOKABLE void unrevert();
+    // Adds text to the draft and focuses the composer, without sending.
+    void insertPrompt(const QString &text);
     // Copies the open chat up to (not including) messageID into a new chat and opens it.
     Q_INVOKABLE void fork(const QString &messageID);
     // Asks OpenCode to connect to an MCP server again, then reloads every server's status.
@@ -151,10 +159,9 @@ public:
     Q_INVOKABLE ThreadModel *stepsModel(const QString &sessionID);
     Q_INVOKABLE void copyChat();
     Q_INVOKABLE void exportChat();
-    // Up (`up`) or Down on the composer's edge: {text} to show, or {} to move the caret as usual.
-    Q_INVOKABLE QVariantMap recall(bool up, const QString &current);
-    // The composer changed by typing: stepping through the history ends.
-    Q_INVOKABLE void endRecall();
+    // Up (`up`) or Down on the composer's edge: makes an earlier or later prompt the draft. Returns
+    // false when there is none and the key moves the caret as usual.
+    Q_INVOKABLE bool recall(bool up);
 
 signals:
     void phaseChanged();
@@ -168,8 +175,9 @@ signals:
     void changesChanged();
     void noticeChanged();
     void lostChanged();
-    // Put text into the composer: replace it, or add it to what is there.
-    void composerRequest(const QString &text, bool replace);
+    void draftChanged();
+    // The draft holds something for the user to go on with: focus the composer.
+    void composeRequested();
     // A reply to the permission request `id` did not reach OpenCode; the request is still open.
     void permissionReplyFailed(const QString &id);
 
@@ -196,8 +204,14 @@ private:
     void onOpened();
     void onChanged(const QString &sessionID, int areas);
     void onSessionDeleted(const QString &sessionID);
+    void setCurrent(const QString &id);
     // Forgets the open chat and the steps of sub-agents, as a new connection does.
     void resetViews();
+    // Sends a prompt to the open chat, or to a new one; `failed` runs when it did not arrive.
+    // Returns false when nothing can be sent now.
+    bool submit(const QString &text, std::function<void()> failed);
+    // Takes the prompt of the last undo out of the draft, and leaves what the user wrote.
+    void takeOutUndone();
     bool isBusy(const QString &sessionID) const;
     ModelRef activeModelRef() const;
     ThreadModel::Input threadInput(const QString &sessionID) const;
@@ -213,6 +227,11 @@ private:
     QString m_joinNotice;
 
     QString m_currentId;
+    // The first prompt of a new chat waits for its session
+    bool m_creating = false;
+    QString m_draft;
+    // What the last undo put at the end of the draft, until the user changes it
+    QString m_undone;
     QVariantMap m_notice;
     QVariantMap m_usage;
     QHash<QString, bool> m_expanded;
@@ -222,7 +241,6 @@ private:
     SessionListModel *m_sessionList;
     ThreadModel *m_thread;
     QHash<QString, ThreadModel *> m_children;
-    QSet<QString> m_dirtySessions;
     int m_dirty = 0;
     QTimer m_flush;
     QTimer m_usageTimer;

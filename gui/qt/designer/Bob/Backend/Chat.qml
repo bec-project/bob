@@ -19,6 +19,7 @@ QtObject {
     property bool compacting: false
     property string revertID: ""
     property bool running: false
+    property string draft: ""
     property var usage: ({ turns: 1, time: "4.2 s", input: "5.5k", output: "380", reasoning: "40", cached: "3.0k",
                            context: "5.4k", contextTokens: 5400, limit: "262k", limitTokens: 262144, fill: 0.02,
                            tools: 1, cost: "" })
@@ -72,7 +73,7 @@ QtObject {
                                               nextID: "", userID: "msg_1", busy: false, undone: false } }
     ]
 
-    signal composerRequest(string text, bool replace)
+    signal composeRequested()
     signal permissionReplyFailed(string id)
 
     function connectTo(connection) {}
@@ -80,7 +81,8 @@ QtObject {
     function leaveBob() {}
     function disconnect() {}
     function selectSession(id) { currentId = id }
-    function send(text, typed) {}
+    function sendDraft() { draft = "" }
+    function send(text) {}
     function abort() {}
     function renameSession(id, title) {}
     function deleteSession(id) {}
@@ -100,6 +102,5 @@ QtObject {
     function stepsModel(sessionId) { return [] }
     function copyChat() {}
     function exportChat() {}
-    function recall(up, current) { return {} }
-    function endRecall() {}
+    function recall(up) { return false }
 }

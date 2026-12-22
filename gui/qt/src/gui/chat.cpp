@@ -539,9 +539,11 @@ void Chat::resetViews()
 {
     m_usageTimer.stop();
     m_currentId.clear();
+    m_creating = false;
+    // its rows show the sub-agents' steps
+    m_thread->reset();
     qDeleteAll(m_children);
     m_children.clear();
-    m_thread->reset();
 }
 
 void Chat::disconnect()
@@ -554,6 +556,7 @@ void Chat::disconnect()
 
 void Chat::connectTo(const QVariantMap &connection)
 {
+    dismissNotice();
     resetViews();
     m_client->open(QJsonObject::fromVariantMap(connection));
     setPhase(QStringLiteral("connecting"));
@@ -563,8 +566,7 @@ void Chat::connectTo(const QVariantMap &connection)
 void Chat::onOpened()
 {
     const QList<QJsonObject> sessions = sortedSessions(m_client->data().sessions);
-    m_currentId = sessions.isEmpty() ? QString() : str(sessions.first(), "id");
-    m_client->setFocus(m_currentId);
+    setCurrent(sessions.isEmpty() ? QString() : str(sessions.first(), "id"));
     setPhase(QStringLiteral("ready"));
     emit modelsChanged();
     emit mcpChanged();
@@ -572,7 +574,6 @@ void Chat::onOpened()
         m_client->loadMessages(m_currentId);
         m_client->loadExtras(m_currentId);
     }
-    touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
     if (!m_joinNotice.isEmpty()) {
         m_notice = {{QStringLiteral("text"), m_joinNotice}, {QStringLiteral("tone"), QStringLiteral("info")}};
         m_joinNotice.clear();
@@ -612,55 +613,93 @@ void Chat::onSessionDeleted(const QString &sessionID)
     selectSession(sessions.isEmpty() ? QString() : str(sessions.first(), "id"));
 }
 
-// ---------- actions ----------
-
-void Chat::selectSession(const QString &id)
+void Chat::setCurrent(const QString &id)
 {
     if (id != m_currentId)
         m_thread->reset();
     m_currentId = id;
     m_client->setFocus(id);
+    touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
+}
+
+// ---------- actions ----------
+
+void Chat::selectSession(const QString &id)
+{
+    setCurrent(id);
     m_recall = {};
-    if (!m_notice.isEmpty()) {
-        m_notice.clear();
-        emit noticeChanged();
-    }
+    dismissNotice();
     if (!id.isEmpty() && !m_client->data().messages.contains(id))
         m_client->loadMessages(id);
     if (!id.isEmpty())
         m_client->loadExtras(id);
-    touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
 }
 
-void Chat::send(const QString &text, bool typed)
+void Chat::setDraft(const QString &text)
 {
-    const QString prompt = text.trimmed();
-    if (prompt.isEmpty() || !m_client->isOpen())
+    if (text == m_draft)
         return;
-    if (typed)
-        m_sent << prompt;
+    m_draft = text;
+    // the next Up starts from this text
     m_recall = {};
-    auto submit = [this, text](const QString &sessionID) {
+    // an undone prompt the user changed is the user's own
+    if (!m_draft.endsWith(m_undone))
+        m_undone.clear();
+    emit draftChanged();
+}
+
+void Chat::sendDraft()
+{
+    const QString prompt = m_draft.trimmed();
+    const bool sent = submit(prompt, [this, prompt] {
+        // in front of what was typed since
+        setDraft(m_draft.trimmed().isEmpty() ? prompt : prompt + QLatin1Char('\n') + m_draft);
+    });
+    if (!sent)
+        return;
+    m_sent << prompt;
+    setDraft({});
+}
+
+void Chat::send(const QString &text)
+{
+    submit(text.trimmed(), {});
+}
+
+bool Chat::submit(const QString &text, std::function<void()> failed)
+{
+    if (text.isEmpty() || !m_client->isOpen() || m_creating)
+        return false;
+    dismissNotice();
+    auto done = [this, failed](const std::optional<ApiError> &error) {
+        if (!error)
+            return;
+        fail(*error);
+        if (failed)
+            failed();
+    };
+    auto prompt = [this, text, done](const QString &sessionID) {
         const ModelRef model = activeModelRef();
         const QString variant = m_prefs->thinking() ? QString() : ChatLogic::noThinkingVariant(m_client->model(model));
-        dismissNotice();
-        m_client->prompt(sessionID, text, model, m_prefs->agent(), variant, failNotice());
+        m_client->prompt(sessionID, text, model, m_prefs->agent(), variant, done);
     };
     if (!m_currentId.isEmpty()) {
-        submit(m_currentId);
-        return;
+        prompt(m_currentId);
+        return true;
     }
-    m_client->createSession([this, submit](const QString &id, const std::optional<ApiError> &error) {
+    m_creating = true;
+    m_client->createSession([this, prompt, done](const QString &id, const std::optional<ApiError> &error) {
+        m_creating = false;
         if (error) {
-            fail(*error);
+            done(error);
             return;
         }
-        m_thread->reset();
-        m_currentId = id;
-        m_client->setFocus(id);
-        touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
-        submit(id);
+        // unless the user opened another chat meanwhile
+        if (m_currentId.isEmpty())
+            setCurrent(id);
+        prompt(id);
     });
+    return true;
 }
 
 void Chat::abort()
@@ -718,14 +757,17 @@ void Chat::revert(const QString &messageID)
             fail(*error);
             return;
         }
-        // like OpenCode's /undo: the undone prompt goes back into the composer
+        if (sessionID != m_currentId)
+            return;
         for (const MessageEntry &entry : m_client->data().messages.value(sessionID)) {
-            if (entry.id() == messageID) {
-                const QString text = promptText(entry);
-                if (!text.isEmpty())
-                    emit composerRequest(text, true);
-                break;
-            }
+            if (entry.id() != messageID)
+                continue;
+            // like OpenCode's /undo: the undone prompt goes back into the composer, in place of one
+            // undone before
+            takeOutUndone();
+            insertPrompt(promptText(entry));
+            m_undone = promptText(entry);
+            break;
         }
     });
 }
@@ -739,19 +781,26 @@ void Chat::unrevert()
             fail(*error);
             return;
         }
-        // the undone prompt went into the composer; redo takes it back out
-        emit composerRequest(QString(), true);
+        takeOutUndone();
+        emit composeRequested();
     });
+}
+
+void Chat::takeOutUndone()
+{
+    if (!m_undone.isEmpty())
+        setDraft(m_draft.chopped(m_undone.size()).trimmed());
 }
 
 void Chat::fork(const QString &messageID)
 {
-    if (m_currentId.isEmpty())
+    const QString sessionID = m_currentId;
+    if (sessionID.isEmpty())
         return;
-    m_client->fork(m_currentId, messageID, [this](const QString &id, const std::optional<ApiError> &error) {
+    m_client->fork(sessionID, messageID, [this, sessionID](const QString &id, const std::optional<ApiError> &error) {
         if (error)
             fail(*error);
-        else
+        else if (sessionID == m_currentId)
             selectSession(id);
     });
 }
@@ -759,6 +808,13 @@ void Chat::fork(const QString &messageID)
 void Chat::reconnectMcp(const QString &name)
 {
     m_client->reconnectMcp(name, failNotice());
+}
+
+void Chat::insertPrompt(const QString &text)
+{
+    const QString draft = m_draft.trimmed();
+    setDraft(draft.isEmpty() ? text : draft + QLatin1Char('\n') + text);
+    emit composeRequested();
 }
 
 void Chat::setNotice(const QString &text)
@@ -833,17 +889,13 @@ void Chat::exportChat()
         setNotice(QStringLiteral("Could not save the chat: %1").arg(saved.value(QStringLiteral("error")).toString()));
 }
 
-QVariantMap Chat::recall(bool up, const QString &currentText)
+bool Chat::recall(bool up)
 {
     const QStringList history = ChatLogic::promptHistory(m_client->data().messages.value(m_currentId), m_sent);
-    const auto step = ChatLogic::recallStep(history, m_recall, currentText, up);
+    const auto step = ChatLogic::recallStep(history, m_recall, m_draft, up);
     if (!step)
-        return {};
+        return false;
+    setDraft(step->text);
     m_recall = step->recall;
-    return {{QStringLiteral("text"), step->text}};
-}
-
-void Chat::endRecall()
-{
-    m_recall = {};
+    return true;
 }
