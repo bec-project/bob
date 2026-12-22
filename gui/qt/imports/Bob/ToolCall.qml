@@ -24,6 +24,12 @@ Rectangle {
     property bool raw: false
     readonly property string tone: view.tone ?? ""
 
+    function showRaw(show) {
+        raw = show
+        // the user chose what the row shows: it stays open, and in its place
+        Chat.setExpanded(rowKey, true)
+    }
+
     implicitHeight: column.implicitHeight
     radius: Theme.radius
     color: Theme.surface
@@ -177,7 +183,7 @@ Rectangle {
                 text: qsTr("Show raw call")
                 small: true
                 variant: "ghost"
-                onClicked: call.raw = true
+                onClicked: call.showRaw(true)
             }
         }
         ColumnLayout {
@@ -193,7 +199,7 @@ Rectangle {
                 text: qsTr("Show card")
                 small: true
                 variant: "ghost"
-                onClicked: call.raw = false
+                onClicked: call.showRaw(false)
             }
             SectionLabel {
                 text: qsTr("INPUT")
