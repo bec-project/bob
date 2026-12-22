@@ -1,0 +1,125 @@
+// The plugins' side of the app: the MCP servers of the bob it holds, their versions and calls.
+
+#include "bob.h"
+#include "chat.h"
+#include "fakebroker.h"
+#include "fakemcpserver.h"
+#include "fakeopencode.h"
+#include "plugins.h"
+#include "prefs.h"
+
+#include <QSettings>
+#include <QSignalSpy>
+#include <QTemporaryDir>
+
+#include <memory>
+
+class TestPlugins : public QObject
+{
+    Q_OBJECT
+
+private:
+    // short: a Unix socket's path has room for about 100 characters
+    QTemporaryDir m_dir{QStringLiteral("/tmp/bobqt-XXXXXX")};
+    std::unique_ptr<FakeOpencode> m_opencode;
+    std::unique_ptr<FakeMcpServer> m_mcp;
+    std::unique_ptr<FakeBroker> m_broker;
+    std::unique_ptr<Bob> m_bob;
+    std::unique_ptr<Prefs> m_prefs;
+    std::unique_ptr<Chat> m_chat;
+    std::unique_ptr<Plugins> m_plugins;
+
+    // Starts a bob named `name` whose bob.toml names these MCP servers.
+    void startBob(const QString &name, const QJsonObject &mcpServers)
+    {
+        QJsonObject connection = m_opencode->connection();
+        connection.insert("name", name);
+        connection.insert("mcpServers", mcpServers);
+        const QJsonObject reply{{"connection", connection}, {"config", "CONFIG"}, {"consumers", 1}};
+        m_broker.reset();
+        m_broker = std::make_unique<FakeBroker>(m_dir.filePath("b.sock"), QJsonDocument(reply).toJson(QJsonDocument::Compact),
+                                                m_dir.filePath("bob.toml"));
+    }
+
+    QJsonObject becServer(const QString &plugin = QStringLiteral("bec")) const
+    {
+        return {{"bec", QJsonObject{{"url", m_mcp->url()}, {"plugin", plugin}}}};
+    }
+
+    void join()
+    {
+        m_chat->joinBob();
+        QTRY_COMPARE(m_chat->phase(), QStringLiteral("ready"));
+    }
+
+private slots:
+    void initTestCase()
+    {
+        QVERIFY(m_dir.isValid());
+        QCoreApplication::setOrganizationName(QStringLiteral("bob-test"));
+        QSettings::setDefaultFormat(QSettings::IniFormat);
+        QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, m_dir.path());
+        QVERIFY(QFile(m_dir.filePath("bob.toml")).open(QIODevice::WriteOnly));
+    }
+
+    void init()
+    {
+        QSettings().clear();
+        m_opencode = std::make_unique<FakeOpencode>();
+        m_mcp = std::make_unique<FakeMcpServer>();
+        startBob(QStringLiteral("bob-1"), becServer());
+        m_bob = std::make_unique<Bob>(m_dir.filePath("settings.json"));
+        QCOMPARE(m_bob->saveSettings(m_dir.filePath("bob.toml"), printingSocket(m_dir.filePath("b.sock")), true), QString());
+        m_prefs = std::make_unique<Prefs>(nullptr);
+        m_chat = std::make_unique<Chat>(m_bob.get(), m_prefs.get());
+        m_plugins = std::make_unique<Plugins>(m_bob.get(), m_chat.get(), m_prefs.get());
+        join();
+    }
+
+    void cleanup()
+    {
+        m_plugins.reset();
+        m_chat.reset();
+        m_prefs.reset();
+        m_bob.reset();
+        m_broker.reset();
+        m_mcp.reset();
+        m_opencode.reset();
+    }
+
+    void readsTheServersOfEveryNewBob()
+    {
+        QCOMPARE(m_plugins->servers().size(), 1);
+        QCOMPARE(m_plugins->servers().first().toMap().value("plugin").toString(), QStringLiteral("bec"));
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.4.0"));
+
+        // bob starts again: another plugin, and a newer server, at the same address
+        m_mcp->version = QStringLiteral("1.5.0");
+        startBob(QStringLiteral("bob-2"), becServer(QStringLiteral("other")));
+        QTRY_VERIFY(!m_chat->lostReason().isEmpty());
+        QCOMPARE(m_plugins->servers().size(), 1);
+        join();
+        QCOMPARE(m_plugins->servers().first().toMap().value("plugin").toString(), QStringLiteral("other"));
+        QTRY_COMPARE(m_plugins->versions().value("bec").toString(), QStringLiteral("1.5.0"));
+    }
+
+    void callsOnlyTheServersOfTheHeldBob()
+    {
+        McpServer *server = m_plugins->server(QStringLiteral("bec"));
+        QVERIFY(server);
+        QVERIFY(!m_plugins->server(QStringLiteral("docs")));
+        QString summary, error;
+        auto keep = [&](const QJsonValue &result, const QString &failed) {
+            summary = result.toObject().value("summary").toString();
+            error = failed;
+        };
+        server->callTool(QStringLiteral("structured"), {}, 0, keep);
+        QTRY_COMPARE(summary, QStringLiteral("s"));
+        m_bob->leave();
+        server->callTool(QStringLiteral("structured"), {}, 0, keep);
+        QVERIFY2(error.contains("join bob first"), qPrintable(error));
+    }
+};
+
+QTEST_GUILESS_MAIN(TestPlugins)
+#include "tst_plugins.moc"

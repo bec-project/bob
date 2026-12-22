@@ -116,6 +116,8 @@ private:
     Chat *m_chat;
     Prefs *m_prefs;
     QJSEngine *m_engine = nullptr;
+    // the chat's connection the members below were read from
+    QVariantMap m_connection;
     QVariantList m_servers;
     QHash<QString, QString> m_urls;
     QHash<QString, McpServer *> m_clients;

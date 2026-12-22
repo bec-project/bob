@@ -103,10 +103,7 @@ Item {
                 iconName: "refresh"
                 iconSize: 14
                 tip: qsTr("Refresh")
-                onClicked: {
-                    panel.loadQueue()
-                    panel.loadHistory()
-                }
+                onClicked: panel.load()
             }
         }
         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.border }

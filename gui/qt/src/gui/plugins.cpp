@@ -5,7 +5,6 @@
 #include "mcpclient.h"
 #include "prefs.h"
 
-
 namespace {
 Plugins *instance = nullptr;
 }
@@ -131,7 +130,11 @@ void Plugins::setInstance(Plugins *plugins)
 
 void Plugins::readConnection()
 {
-    const QVariantMap servers = m_chat->connection().value(QStringLiteral("mcpServers")).toMap();
+    const QVariantMap connection = m_chat->connection();
+    if (connection == m_connection)
+        return;
+    m_connection = connection;
+    const QVariantMap servers = connection.value(QStringLiteral("mcpServers")).toMap();
     QVariantList list;
     QHash<QString, QString> urls;
     for (auto it = servers.cbegin(); it != servers.cend(); ++it) {
@@ -144,8 +147,6 @@ void Plugins::readConnection()
                             {QStringLiteral("url"), url},
                             {QStringLiteral("plugin"), entry.value(QStringLiteral("plugin")).toString()}};
     }
-    if (urls == m_urls)
-        return;
     for (auto it = m_clients.begin(); it != m_clients.end();) {
         if (urls.value(it.key()) != it.value()->url()) {
             it.value()->deleteLater();
@@ -155,10 +156,13 @@ void Plugins::readConnection()
         }
     }
     m_urls = urls;
-    m_servers = list;
+    if (list != m_servers) {
+        m_servers = list;
+        emit serversChanged();
+    }
+    // the same address may be another server now
     m_connected.clear();
     m_versions.clear();
-    emit serversChanged();
     emit versionsChanged();
     readStatus();
 }

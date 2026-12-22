@@ -47,13 +47,8 @@ void BecServer::tools(QObject *server, const QJSValue &done)
         answer(done, {QVariantMap(), tr("no BEC server")});
         return;
     }
-    const QString key = mcp->name() + QLatin1Char('\n') + mcp->token();
-    if (m_tools.contains(key)) {
-        answer(done, {m_tools.value(key), QString()});
-        return;
-    }
     QPointer<BecServer> self(this);
-    mcp->listTools([self, key, done](const QJsonValue &list, const QString &error) {
+    mcp->listTools([self, done](const QJsonValue &list, const QString &error) {
         if (!self)
             return;
         if (!error.isEmpty()) {
@@ -63,7 +58,6 @@ void BecServer::tools(QObject *server, const QJSValue &done)
         QVariantMap names;
         for (const QJsonValue &tool : list.toArray())
             names.insert(tool.toObject().value(QLatin1String("name")).toString(), true);
-        self->m_tools.insert(key, names);
         self->answer(done, {names, QString()});
     });
 }
