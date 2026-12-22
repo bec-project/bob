@@ -33,9 +33,10 @@ jobs:
         env:
           VERSION: ${{ inputs.version }}
         run: bash ci/build_qt_rpm.sh "$VERSION" dist
+      # a release builds the app a second time in the CI's run, where a name can be used only once
       - uses: actions/upload-artifact@v4
         with:
-          name: qt-desktop-rpm
+          name: qt-desktop-${{ inputs.version }}-rpm
           path: dist/*.rpm
           if-no-files-found: error
 
@@ -56,6 +57,6 @@ jobs:
         run: bash ci/build_qt_macos.sh "$VERSION" dist
       - uses: actions/upload-artifact@v4
         with:
-          name: qt-desktop-macos
+          name: qt-desktop-${{ inputs.version }}-macos
           path: dist/*.dmg
           if-no-files-found: error

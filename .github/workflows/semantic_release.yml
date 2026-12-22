@@ -65,7 +65,7 @@ jobs:
           ref: ${{ github.sha }}
       - uses: actions/download-artifact@v4
         with:
-          pattern: qt-desktop-*
+          pattern: qt-desktop-${{ needs.release.outputs.version }}-*
           merge-multiple: true
           path: dist
       - name: Deliver the Qt desktop app to Gitea (generic and RPM registry) and the GitHub release
