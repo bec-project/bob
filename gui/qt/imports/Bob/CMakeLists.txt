@@ -11,6 +11,7 @@ qt_add_qml_module(bob-gui
         AppComboBox.qml
         AppTextField.qml
         Banner.qml
+        BaseButton.qml
         ChangesPanel.qml
         ChatView.qml
         Chip.qml

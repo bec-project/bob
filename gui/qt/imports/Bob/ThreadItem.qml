@@ -152,7 +152,7 @@ Item {
                 Disclosure {
                     text: qsTr("Summary of the earlier chat")
                     open: row.item.expanded
-                    onToggled: Chat.setExpanded(row.key, !row.item.expanded)
+                    onClicked: Chat.setExpanded(row.key, !row.item.expanded)
                 }
             }
         }

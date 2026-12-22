@@ -78,6 +78,11 @@ Rectangle {
             bottomMargin: 8
             boundsBehavior: Flickable.StopAtBounds
             ScrollBar.vertical: ScrollBar {}
+            // one stop for Tab: the arrows go through the chats, Enter opens one
+            activeFocusOnTab: true
+            highlightMoveDuration: 0
+            Keys.onReturnPressed: currentItem?.open()
+            Keys.onEnterPressed: currentItem?.open()
             section.property: "group"
             section.delegate: Text {
                 required property string section

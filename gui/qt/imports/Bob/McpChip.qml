@@ -4,14 +4,13 @@ import QtQuick.Layouts
 import Bob.Backend
 
 // An MCP server's name, coloured by its state; clicking one that is not connected connects it again.
-AbstractButton {
+BaseButton {
     id: chip
 
     required property var server
     readonly property string tone: server.tone.split(" ")[0]
 
     enabled: server.retry
-    hoverEnabled: true
     implicitHeight: 30
     implicitWidth: chipRow.implicitWidth + 20
     onClicked: Chat.reconnectMcp(server.name)
@@ -22,6 +21,7 @@ AbstractButton {
     ToolTip.visible: hover.hovered
     ToolTip.text: server.detail
     ToolTip.delay: 300
+    Accessible.name: server.detail
 
     background: Rectangle {
         y: 2
@@ -30,6 +30,9 @@ AbstractButton {
         radius: 13
         color: chip.hovered && chip.enabled ? Theme.surface3 : Theme.surface
         border.color: chip.tone === "error" || chip.tone === "warn" ? Theme.tone(chip.tone) : Theme.border
+        FocusRing {
+            visible: chip.visualFocus
+        }
     }
     contentItem: Item {
         RowLayout {

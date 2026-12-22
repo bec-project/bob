@@ -38,7 +38,7 @@ Item {
                 color: Theme.text
                 open: todos.open
                 text: todos.current ? todos.current.content : qsTr("Plan")
-                onToggled: todos.open = !todos.open
+                onClicked: todos.open = !todos.open
                 Text {
                     text: qsTr("%1/%2 done").arg(todos.done).arg(todos.list.length)
                     color: Theme.text3

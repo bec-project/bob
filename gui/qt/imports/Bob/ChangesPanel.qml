@@ -171,14 +171,25 @@ Rectangle {
         property bool open: false
         spacing: 0
 
-        Rectangle {
+        BaseButton {
+            id: head
             Layout.fillWidth: true
             implicitHeight: 34
-            color: fileHover.hovered && fileDiff.diff.patch ? Theme.surface2 : "transparent"
-            RowLayout {
-                anchors.fill: parent
-                anchors.leftMargin: 12
-                anchors.rightMargin: 12
+            horizontalPadding: 12
+            enabled: !!fileDiff.diff.patch
+            text: fileDiff.diff.file ?? qsTr("(unnamed)")
+            onClicked: fileDiff.open = !fileDiff.open
+            HoverHandler {
+                cursorShape: head.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+            }
+            background: Rectangle {
+                color: head.hovered && head.enabled ? Theme.surface2 : "transparent"
+                FocusRing {
+                    visible: head.visualFocus
+                    anchors.margins: 1
+                }
+            }
+            contentItem: RowLayout {
                 spacing: 8
                 Icon {
                     name: "chevron"
@@ -188,7 +199,7 @@ Rectangle {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: fileDiff.diff.file ?? qsTr("(unnamed)")
+                    text: head.text
                     textFormat: Text.PlainText
                     color: Theme.text
                     font.family: Theme.mono
@@ -209,14 +220,6 @@ Rectangle {
                     color: Theme.error
                     font.pixelSize: 12
                 }
-            }
-            HoverHandler {
-                id: fileHover
-                cursorShape: fileDiff.diff.patch ? Qt.PointingHandCursor : Qt.ArrowCursor
-            }
-            TapHandler {
-                enabled: !!fileDiff.diff.patch
-                onTapped: fileDiff.open = !fileDiff.open
             }
         }
         Rectangle {

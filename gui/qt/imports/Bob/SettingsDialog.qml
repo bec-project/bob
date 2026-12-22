@@ -70,21 +70,28 @@ Dialog {
                         spacing: 0
                         Repeater {
                             model: [["system", qsTr("System")], ["light", qsTr("Light")], ["dark", qsTr("Dark")]]
-                            delegate: AbstractButton {
+                            delegate: BaseButton {
                                 id: segment
                                 required property var modelData
                                 readonly property bool on: Prefs.theme === modelData[0]
                                 implicitWidth: label.implicitWidth + 24
                                 implicitHeight: 26
+                                text: modelData[1]
                                 onClicked: Prefs.theme = modelData[0]
+                                Accessible.role: Accessible.RadioButton
+                                Accessible.checkable: true
+                                Accessible.checked: on
                                 background: Rectangle {
                                     radius: 5
                                     color: segment.on ? Theme.surface : "transparent"
                                     border.color: segment.on ? Theme.border : "transparent"
+                                    FocusRing {
+                                        visible: segment.visualFocus
+                                    }
                                 }
                                 contentItem: Text {
                                     id: label
-                                    text: segment.modelData[1]
+                                    text: segment.text
                                     color: segment.on ? Theme.text : Theme.text2
                                     font.pixelSize: 13
                                     horizontalAlignment: Text.AlignHCenter

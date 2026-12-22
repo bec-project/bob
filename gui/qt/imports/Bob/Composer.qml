@@ -119,6 +119,9 @@ Item {
                         font.pixelSize: 14
                         background: null
                         onTextChanged: if (!composer.setting) Chat.draft = text
+                        // Tab leaves the field, as everywhere else
+                        Keys.onTabPressed: nextItemInFocusChain().forceActiveFocus(Qt.TabFocusReason)
+                        Keys.onBacktabPressed: nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
                         Keys.onPressed: (event) => {
                             const plain = !(event.modifiers & (Qt.ShiftModifier | Qt.AltModifier | Qt.ControlModifier | Qt.MetaModifier))
                             if ((event.key === Qt.Key_Up || event.key === Qt.Key_Down) && plain && !inputMethodComposing) {

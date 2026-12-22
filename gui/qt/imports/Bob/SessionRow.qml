@@ -18,14 +18,22 @@ Item {
 
     signal deleteRequested(string id, string title)
 
+    function open() {
+        Chat.selectSession(sessionId)
+    }
+
     implicitHeight: 34
+    Accessible.role: Accessible.ListItem
+    Accessible.name: title || qsTr("Untitled")
+    Accessible.selected: active
+    Accessible.onPressAction: open()
 
     HoverHandler {
         id: hover
     }
     TapHandler {
         enabled: !row.editing
-        onTapped: Chat.selectSession(row.sessionId)
+        onTapped: row.open()
         onDoubleTapped: row.editing = true
     }
 
@@ -35,6 +43,10 @@ Item {
         color: row.active ? Theme.surface : hover.hovered ? Theme.surface3 : "transparent"
         border.width: row.active ? 1 : 0
         border.color: Theme.border
+        FocusRing {
+            anchors.margins: 0
+            visible: row.ListView.isCurrentItem && row.ListView.view.activeFocus
+        }
     }
 
     RowLayout {

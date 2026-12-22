@@ -29,7 +29,7 @@ Rectangle {
             open: block.item.expanded
             text: block.item.running ? qsTr("Thinking… %1").arg(Desktop.formatDuration(Math.max(0, block.elapsed)))
                 : block.elapsed < 0 ? qsTr("Thought") : qsTr("Thought for %1").arg(Desktop.formatDuration(block.elapsed))
-            onToggled: Chat.setExpanded(block.rowKey, !block.item.expanded)
+            onClicked: Chat.setExpanded(block.rowKey, !block.item.expanded)
             Dot {
                 visible: block.item.running
                 color: Theme.think

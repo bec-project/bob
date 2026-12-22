@@ -1,15 +1,13 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 
 // A push button: default, primary, ghost or danger, normal or small, with an optional icon.
-Button {
+BaseButton {
     id: control
 
     property string variant: "default"
     property bool small: false
     property string iconName
-    property string tip
     readonly property color textColor: variant === "primary" ? "#ffffff"
         : variant === "danger" ? Theme.error : Theme.text
 
@@ -20,16 +18,7 @@ Button {
     bottomPadding: 0
     font.pixelSize: small ? 13 : 14
     font.weight: Font.Medium
-    hoverEnabled: true
     opacity: enabled ? 1 : 0.5
-
-    ToolTip.visible: hovered && tip !== ""
-    ToolTip.text: tip
-    ToolTip.delay: 500
-
-    // Enter presses a focused button too, not only Space
-    Keys.onReturnPressed: if (enabled) clicked()
-    Keys.onEnterPressed: if (enabled) clicked()
 
     contentItem: RowLayout {
         spacing: 6

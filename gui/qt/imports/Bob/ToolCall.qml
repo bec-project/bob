@@ -23,14 +23,24 @@ Rectangle {
         width: parent.width
         spacing: 0
 
-        Item {
+        BaseButton {
+            id: head
             Layout.fillWidth: true
-            implicitHeight: Math.max(36, head.implicitHeight + 12)
-            RowLayout {
-                id: head
-                anchors.fill: parent
-                anchors.leftMargin: 10
-                anchors.rightMargin: 10
+            implicitHeight: Math.max(36, implicitContentHeight + 12)
+            horizontalPadding: 10
+            text: call.item.label
+            onClicked: Chat.setExpanded(call.rowKey, !call.item.expanded)
+            HoverHandler {
+                cursorShape: Qt.PointingHandCursor
+            }
+            background: Rectangle {
+                radius: call.radius
+                color: "transparent"
+                FocusRing {
+                    visible: head.visualFocus
+                }
+            }
+            contentItem: RowLayout {
                 spacing: 8
                 Item {
                     implicitWidth: 16
@@ -59,7 +69,7 @@ Rectangle {
                     }
                 }
                 Text {
-                    text: call.item.label
+                    text: head.text
                     textFormat: Text.PlainText
                     // the tool's own id, as OpenCode names it
                     HoverHandler {
@@ -93,12 +103,6 @@ Rectangle {
                     rotation: call.item.expanded ? 90 : 0
                     Behavior on rotation { NumberAnimation { duration: 150 } }
                 }
-            }
-            HoverHandler {
-                cursorShape: Qt.PointingHandCursor
-            }
-            TapHandler {
-                onTapped: Chat.setExpanded(call.rowKey, !call.item.expanded)
             }
         }
 

@@ -2,23 +2,29 @@ import QtQuick
 import QtQuick.Layouts
 
 // A clickable heading with a chevron that turns when open.
-Item {
+BaseButton {
     id: disclosure
 
-    property string text
     property bool open: false
     property color color: Theme.text2
     property string iconName
     default property alias extra: extraRow.data
 
-    signal toggled()
+    implicitHeight: Math.max(20, implicitContentHeight)
+    font.pixelSize: 13
+    font.weight: Font.Medium
 
-    implicitHeight: Math.max(20, headRow.implicitHeight)
-    implicitWidth: headRow.implicitWidth
-
-    RowLayout {
-        id: headRow
-        anchors.fill: parent
+    HoverHandler {
+        cursorShape: Qt.PointingHandCursor
+    }
+    background: Rectangle {
+        radius: 4
+        color: "transparent"
+        FocusRing {
+            visible: disclosure.visualFocus
+        }
+    }
+    contentItem: RowLayout {
         spacing: 8
         Icon {
             name: "chevron"
@@ -39,8 +45,7 @@ Item {
             text: disclosure.text
             textFormat: Text.PlainText
             color: disclosure.color
-            font.pixelSize: 13
-            font.weight: Font.Medium
+            font: disclosure.font
             elide: Text.ElideRight
         }
         RowLayout {
@@ -50,11 +55,5 @@ Item {
         Item {
             Layout.fillWidth: true
         }
-    }
-    HoverHandler {
-        cursorShape: Qt.PointingHandCursor
-    }
-    TapHandler {
-        onTapped: disclosure.toggled()
     }
 }

@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob.Backend
 
@@ -55,14 +54,13 @@ RequestCard {
             }
             Repeater {
                 model: question.modelData.options ?? []
-                delegate: AbstractButton {
+                delegate: BaseButton {
                     id: option
                     required property var modelData
                     readonly property bool chosen: card.answers[question.index].includes(modelData.label)
                     Layout.fillWidth: true
                     horizontalPadding: 10
                     verticalPadding: 7
-                    focusPolicy: Qt.TabFocus
                     onClicked: {
                         const labels = card.answers[question.index]
                         if (question.multiple) {

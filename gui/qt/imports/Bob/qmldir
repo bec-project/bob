@@ -3,6 +3,7 @@ AppButton 1.0 AppButton.qml
 AppComboBox 1.0 AppComboBox.qml
 AppTextField 1.0 AppTextField.qml
 Banner 1.0 Banner.qml
+BaseButton 1.0 BaseButton.qml
 ChangesPanel 1.0 ChangesPanel.qml
 ChatView 1.0 ChatView.qml
 Chip 1.0 Chip.qml

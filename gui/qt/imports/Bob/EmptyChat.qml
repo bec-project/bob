@@ -34,29 +34,30 @@ Item {
             rowSpacing: 8
             Repeater {
                 model: suggestions
-                delegate: Rectangle {
+                delegate: BaseButton {
                     id: suggestion
                     required property string modelData
                     Layout.fillWidth: true
-                    implicitHeight: label.implicitHeight + 20
-                    radius: Theme.radius
-                    color: Theme.surface
-                    border.color: hover.hovered ? Theme.accent : Theme.border
-                    Text {
-                        id: label
-                        anchors.fill: parent
-                        anchors.margins: 10
-                        anchors.leftMargin: 12
-                        text: suggestion.modelData
-                        color: hover.hovered ? Theme.text : Theme.text2
-                        wrapMode: Text.Wrap
-                    }
+                    padding: 10
+                    leftPadding: 12
+                    text: modelData
+                    onClicked: Chat.send(modelData)
                     HoverHandler {
-                        id: hover
                         cursorShape: Qt.PointingHandCursor
                     }
-                    TapHandler {
-                        onTapped: Chat.send(suggestion.modelData)
+                    background: Rectangle {
+                        radius: Theme.radius
+                        color: Theme.surface
+                        border.color: suggestion.hovered ? Theme.accent : Theme.border
+                        FocusRing {
+                            visible: suggestion.visualFocus
+                        }
+                    }
+                    contentItem: Text {
+                        text: suggestion.text
+                        textFormat: Text.PlainText
+                        color: suggestion.hovered ? Theme.text : Theme.text2
+                        wrapMode: Text.Wrap
                     }
                 }
             }

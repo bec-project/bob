@@ -69,6 +69,7 @@ Item {
     }
 
     AppButton {
+        id: latest
         visible: !thread.pinned && !list.atYEnd
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
@@ -84,6 +85,9 @@ Item {
             radius: 13
             color: Theme.surface
             border.color: Theme.border
+            FocusRing {
+                visible: latest.visualFocus
+            }
         }
     }
 }
