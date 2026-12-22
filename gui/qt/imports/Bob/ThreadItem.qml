@@ -187,10 +187,14 @@ Item {
                 color: Theme.border
             }
             Text {
+                Layout.fillWidth: true
+                Layout.maximumWidth: Math.ceil(implicitWidth)
                 text: row.item.auto ? qsTr("Chat compacted automatically: what follows continues from a summary.")
                                     : qsTr("Chat compacted: what follows continues from a summary.")
                 color: Theme.text3
                 font.pixelSize: 12
+                wrapMode: Text.Wrap
+                horizontalAlignment: Text.AlignHCenter
             }
             Rectangle {
                 Layout.fillWidth: true
