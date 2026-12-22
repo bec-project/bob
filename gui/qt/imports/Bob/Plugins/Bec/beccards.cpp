@@ -14,10 +14,13 @@ namespace {
 
 using Card = QJsonObject;
 
+// Of services, queues and their items (upper case), scans and beamline states (lower case)
 const QHash<QString, QString> toneForStatus{
-    {"RUNNING", "ok"}, {"COMPLETED", "ok"}, {"closed", "ok"}, {"IDLE", "ok"}, {"PENDING", "info"},
-    {"PAUSED", "warn"}, {"LOCKED", "warn"}, {"HALTED", "warn"}, {"user_completed", "info"},
-    {"STOPPED", "error"}, {"ERROR", "error"}, {"aborted", "error"}, {"halted", "warn"}, {"BUSY", "info"}};
+    {"RUNNING", "ok"}, {"IDLE", "ok"}, {"BUSY", "info"}, {"ERROR", "error"}, {"MISSING", "error"},
+    {"PENDING", "info"}, {"COMPLETED", "ok"}, {"PAUSED", "warn"}, {"DEFERRED_PAUSE", "warn"}, {"LOCKED", "warn"},
+    {"CANCELLED", "warn"}, {"STOPPED", "error"},
+    {"closed", "ok"}, {"user_completed", "info"}, {"halted", "warn"}, {"aborted", "error"},
+    {"valid", "ok"}, {"warning", "warn"}, {"invalid", "error"}};
 const QHash<QString, QString> severityTone{{"error", "error"}, {"warning", "warn"}, {"info", "info"}};
 const QHash<QString, QString> levelTone{{"ERROR", "error"}, {"CRITICAL", "error"}, {"WARNING", "warn"},
                                         {"SUCCESS", "ok"},   {"INFO", "neutral"},   {"DEBUG", "neutral"}};
@@ -277,16 +280,32 @@ QString overallTone(const QJsonArray &list, bool ok)
     return warning ? QStringLiteral("warn") : QStringLiteral("ok");
 }
 
-void statusCard(Card &card, const QJsonObject &data)
+// A service's measurement; services publish theirs some time after they start, if at all
+QString measured(const QJsonValue &value, int decimals, const QString &unit)
+{
+    return value.isDouble() ? fixed(value.toDouble(), decimals) + unit : text(QJsonValue());
+}
+
+// The Redis connection, and how many services and clients publish through it
+void pingCard(Card &card, const QJsonObject &data)
 {
     const QJsonObject redis = object(data.value("redis"));
-    if (!redis.isEmpty()) {
-        const QJsonValue rtt = redis.value("round_trip_ms");
-        append(card, "badges", QJsonObject{
-            {"text", QStringLiteral("Redis ") + str(orElse(redis.value("address"), QString()))
-                         + (rtt.isDouble() ? QStringLiteral(" · ") + fixed(rtt.toDouble(), 1) + QStringLiteral(" ms") : QString())},
-            {"tone", truthy(redis.value("answered")) ? "ok" : "error"}});
+    if (redis.isEmpty())
+        return;
+    QString badge = "Redis " + str(orElse(redis.value("address"), QString()));
+    if (redis.value("round_trip_ms").isDouble())
+        badge += " · " + fixed(redis.value("round_trip_ms").toDouble(), 1) + " ms";
+    append(card, "badges", QJsonObject{{"text", badge}, {"tone", truthy(redis.value("answered")) ? "ok" : "error"}});
+    for (const char *who : {"services", "clients"}) {
+        const QJsonValue count = redis.value(who + QStringLiteral("_publishing"));
+        if (given(count))
+            append(card, "stats", QJsonObject{{"label", who}, {"value", str(count)}});
     }
+}
+
+void statusCard(Card &card, const QJsonObject &data)
+{
+    pingCard(card, data);
     QJsonArray services = array(data.value("core_services"));
     for (const QJsonValue &service : array(data.value("other_services")))
         services.append(service);
@@ -294,23 +313,14 @@ void statusCard(Card &card, const QJsonObject &data)
     for (const QJsonValue &entry : services) {
         const QJsonObject s = entry.toObject();
         rows.append(QJsonArray{cell(s.value("name")), cell(s.value("status"), toneFor(s.value("status"))),
-                               cell(fixed(toNumber(orElse(s.value("cpu_percent"), 0)), 1) + QStringLiteral(" %")),
-                               cell(fixed(toNumber(orElse(s.value("memory_mb"), 0)), 0) + QStringLiteral(" MB")),
+                               cell(measured(s.value("cpu_percent"), 1, " %")), cell(measured(s.value("memory_mb"), 0, " MB")),
                                cell(duration(s.value("uptime_s"))), cell(s.value("bec_lib"))});
     }
     if (!rows.isEmpty())
         card.insert("table", table({"Service", "Status", "CPU", "Memory", "Uptime", "bec_lib"}, rows));
     const QJsonObject clients = object(data.value("clients"));
     if (given(clients.value("count")))
-        append(card, "stats", QJsonObject{{"label", "Clients"}, {"value", str(clients.value("count"))}});
-}
-
-void pingCard(Card &card, const QJsonObject &data)
-{
-    if (data.value("round_trip_ms").isDouble())
-        append(card, "stats", QJsonObject{{"label", "round trip"}, {"value", fixed(data.value("round_trip_ms").toDouble(), 1) + " ms"}});
-    if (!data.value("services").isUndefined())
-        append(card, "stats", QJsonObject{{"label", "services"}, {"value", text(data.value("services"))}});
+        append(card, "stats", QJsonObject{{"label", "clients"}, {"value", str(clients.value("count"))}});
 }
 
 void devicesCard(Card &card, const QJsonObject &data)
@@ -385,40 +395,78 @@ void deviceReadCard(Card &card, const QJsonObject &data)
 void deviceInfoCard(Card &card, const QJsonObject &data)
 {
     QJsonArray rows;
-    for (const char *key : {"name", "type", "device_class", "readout_priority", "enabled", "description"}) {
-        if (data.contains(QLatin1String(key)))
-            rows.append(QJsonArray{cell(underscoresToSpaces(QString::fromLatin1(key))), cell(data.value(QLatin1String(key)))});
+    for (const char *key : {"name", "type", "device_class", "description", "enabled", "readout_priority", "on_failure", "read_only",
+                            "software_trigger", "egu", "tags", "hinted_signals", "sub_devices", "device_config"}) {
+        const QJsonValue value = data.value(QLatin1String(key));
+        if (truthy(value) ? !(value.isArray() && value.toArray().isEmpty()) : value.isBool())
+            rows.append(QJsonArray{cell(underscoresToSpaces(QString::fromLatin1(key))), cell(value)});
     }
     if (!rows.isEmpty())
         card.insert("table", table({"Field", "Value"}, rows));
 }
 
+// How far the running request is, as far as the server knows
+QString progress(const QJsonObject &running)
+{
+    const QJsonObject done = object(running.value("progress"));
+    QStringList parts;
+    if (given(done.value("value")) && given(done.value("max_value")))
+        parts << text(done.value("value")) + " of " + text(done.value("max_value"));
+    if (given(done.value("percent")))
+        parts << text(done.value("percent")) + " %";
+    const QJsonValue left = running.value("remaining_s_estimate");
+    if (left.isDouble())
+        parts << "about " + (left.toDouble() < 90 ? number(left.toDouble()) + " s" : duration(left)) + " left";
+    return parts.join(" · ");
+}
+
+// What runs, what waits behind it in the order it will run, then what finished last
 void queueCard(Card &card, const QJsonObject &data)
 {
+    QJsonArray rows;
+    const auto add = [&rows](const QString &queue, const QJsonValue &scan, const QJsonValue &request, const QJsonValue &status,
+                             const QString &note) {
+        rows.append(QJsonArray{cell(scan), cell(text(request) + (queue == QLatin1String("primary") ? QString() : " (" + queue + ")")),
+                               cell(status, toneFor(status)), cell(note)});
+    };
+    const QJsonObject running = object(data.value("running"));
     const QJsonObject queues = object(data.value("queues"));
+    int unlisted = 0;
     for (auto it = queues.begin(); it != queues.end(); ++it) {
         const QJsonObject queue = object(it.value());
-        append(card, "badges", QJsonObject{{"text", it.key() + ": " + str(queue.value("status"))}, {"tone", toneFor(queue.value("status"))}});
-        append(card, "stats", QJsonObject{{"label", it.key() + " pending"}, {"value", str(orElse(queue.value("size"), 0))}});
-        for (const QJsonValue &lock : array(queue.value("locks")))
-            append(card, "findings", QJsonObject{{"severity", "warning"}, {"tone", "warn"}, {"text", "Locked: " + text(lock)}, {"next", ""}});
-    }
-    QJsonArray rows;
-    const QJsonObject running = object(data.value("running"));
-    if (truthy(data.value("running"))) {
-        rows.append(QJsonArray{
-            cell(text(running.contains("scan_numbers") ? running.value("scan_numbers") : running.value("scan_number"))),
-            cell(text(running.contains("requests") ? running.value("requests") : running.value("scan_name"))),
-            cell(orElse(running.value("status"), QStringLiteral("RUNNING")), "info"), cell("now")});
+        const QJsonArray items = array(queue.value("items"));
+        const int size = queue.value("size").toInt();
+        const bool active = running.value("queue") == it.key();
+        const bool locked = !array(queue.value("locks")).isEmpty();
+        append(card, "badges", QJsonObject{{"text", it.key() + ": " + str(queue.value("status")) + (locked ? ", locked" : "")},
+                                           {"tone", locked ? "warn" : toneFor(queue.value("status"))}});
+        append(card, "stats", QJsonObject{{"label", it.key() + " waiting"}, {"value", QString::number(active ? size - 1 : size)}});
+        unlisted += size - int(items.size());
+        for (qsizetype index = 0; index < items.size(); ++index) {
+            const QJsonObject item = items.at(index).toObject();
+            const QJsonArray locks = array(item.value("waiting_for_device_locks"));
+            unlisted += item.value("more_requests").toInt();
+            for (const QJsonValue &entry : array(item.value("requests"))) {
+                const QJsonObject request = entry.toObject();
+                // only a queue's first item runs, and one request of it at a time
+                const bool runs = active && index == 0 && request.value("scan_number") == running.value("scan_number");
+                QString note = runs ? progress(running) : QString();
+                if (note.isEmpty())
+                    note = str(orElse(request.value("args"), QString()));
+                if (!locks.isEmpty())
+                    note += (note.isEmpty() ? "waits for " : " · waits for ") + text(locks);
+                add(it.key(), request.value("scan_number"), request.value("request"), item.value("status"), note);
+            }
+        }
     }
     for (const QJsonValue &entry : array(data.value("history"))) {
         const QJsonObject item = entry.toObject();
-        rows.append(QJsonArray{cell(text(item.value("scan_numbers"))), cell(text(item.value("requests"))),
-                               cell(item.value("status"), toneFor(item.value("status"))),
-                               cell(orElse(item.value("reason"), QString()))});
+        add(str(item.value("queue")), item.value("scan_numbers"), item.value("requests"), item.value("status"),
+            str(orElse(item.value("reason"), QString())));
     }
     if (!rows.isEmpty())
-        card.insert("table", table({"Scan #", "Request", "Status", "Note"}, rows));
+        card.insert("table", table({"Scan #", "Request", "Status", "Note"}, rows,
+                                   unlisted > 0 ? QStringLiteral("%1 more waiting").arg(unlisted) : QString()));
 }
 
 void historyCard(Card &card, const QJsonObject &data)
@@ -484,9 +532,9 @@ void logsCard(Card &card, const QJsonObject &data)
     const QJsonObject levels = object(data.value("levels"));
     for (auto it = levels.begin(); it != levels.end(); ++it)
         append(card, "stats", QJsonObject{{"label", it.key().toLower()}, {"value", str(it.value())}, {"tone", levelTone.value(it.key())}});
-    const QJsonArray entries = array(data.value("entries"));
-    for (qsizetype index = 0; index < std::min<qsizetype>(entries.size(), 40); ++index) {
-        const QJsonObject entry = entries.at(index).toObject();
+    // the alarms in the data are findings too
+    for (const QJsonValue &record : array(data.value("entries"))) {
+        const QJsonObject entry = record.toObject();
         const double count = toNumber(orElse(entry.value("count"), 1));
         const QString repeat = count > 1 ? QStringLiteral(" ×") + str(entry.value("count")) : QString();
         append(card, "lines", QJsonObject{
@@ -495,8 +543,6 @@ void logsCard(Card &card, const QJsonObject &data)
             {"meta", str(orElse(entry.value("service"), QString())) + " · " + str(orElse(entry.value("level"), QString())) + repeat
                          + " · " + str(orElse(entry.value("last"), QString())).mid(11, 8)}});
     }
-    for (const QJsonValue &alarm : array(data.value("alarms")))
-        append(card, "findings", QJsonObject{{"severity", "error"}, {"tone", "error"}, {"text", text(alarm).left(400)}, {"next", ""}});
 }
 
 void diagnoseCard(Card &card, const QJsonObject &data)
@@ -505,8 +551,10 @@ void diagnoseCard(Card &card, const QJsonObject &data)
         const QJsonObject services = data.value("services").toObject();
         if (!services.isEmpty()) {
             qsizetype up = 0;
-            for (const QJsonValue &status : services)
-                up += toneFor(status) == QStringLiteral("ok") ? 1 : 0;
+            for (const QJsonValue &status : services) {
+                const QString tone = toneFor(status);
+                up += tone == QStringLiteral("ok") || tone == QStringLiteral("info") ? 1 : 0;
+            }
             append(card, "stats", QJsonObject{{"label", "services up"}, {"value", QStringLiteral("%1/%2").arg(up).arg(services.size())},
                                               {"tone", up == services.size() ? "ok" : "warn"}});
         }
@@ -553,18 +601,20 @@ void statesCard(Card &card, const QJsonObject &data)
     const QJsonObject interlock = object(data.value("interlock"));
     if (!interlock.isEmpty()) {
         const bool enabled = truthy(interlock.value("enabled"));
-        append(card, "badges", QJsonObject{{"text", enabled ? "interlock on" : "interlock off"}, {"tone", enabled ? "info" : "neutral"}});
+        const bool tripped = enabled && !array(interlock.value("tripped_by")).isEmpty();
+        append(card, "badges", QJsonObject{{"text", tripped ? "interlock tripped" : enabled ? "interlock on" : "interlock off"},
+                                           {"tone", tripped ? "error" : enabled ? "info" : "neutral"}});
         if (truthy(interlock.value("primary_queue_locked")))
             append(card, "badges", QJsonObject{{"text", "queue locked"}, {"tone", "warn"}});
     }
     QJsonArray rows;
     for (const QJsonValue &entry : array(data.value("states"))) {
         const QJsonObject state = entry.toObject();
-        rows.append(QJsonArray{cell(state.value("name")),
-                               cell(state.contains("status") ? state.value("status") : state.value("state"), toneFor(state.value("status")))});
+        rows.append(QJsonArray{cell(state.value("name")), cell(state.value("status"), toneFor(state.value("status"))),
+                               cell(state.value("label")), cell(duration(state.value("age_s")))});
     }
     if (!rows.isEmpty())
-        card.insert("table", table({"State", "Status"}, rows));
+        card.insert("table", table({"State", "Status", "Details", "Age"}, rows));
 }
 
 QString clock(const QJsonValue &iso)

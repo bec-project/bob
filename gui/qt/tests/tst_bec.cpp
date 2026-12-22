@@ -18,9 +18,31 @@ QString output(const QString &name)
     return QString::fromUtf8(file.readAll());
 }
 
-QJsonObject card(const QString &name)
+// The card for a recorded result of `tool` (the fixture of its name, or another one)
+QJsonObject card(const QString &tool, const QString &fixture = {})
 {
-    return buildCard(name, parseToolResult(output(name)));
+    return buildCard(tool, parseToolResult(output(fixture.isEmpty() ? tool : fixture)));
+}
+
+// A row of a card's table, as its cells' texts or tones
+QStringList row(const QJsonObject &card, int index, const char *part = "text")
+{
+    QStringList cells;
+    for (const QJsonValue &cell : card.value("table").toObject().value("rows").toArray().at(index).toArray())
+        cells << cell.toObject().value(QLatin1String(part)).toString();
+    return cells;
+}
+
+// A card's badges or stats as "text: tone" or "label: value"
+QStringList chips(const QJsonObject &card, const QString &list)
+{
+    QStringList chips;
+    for (const QJsonValue &value : card.value(list).toArray()) {
+        const QJsonObject chip = value.toObject();
+        chips << (list == "badges" ? chip.value("text").toString() + ": " + chip.value("tone").toString()
+                                   : chip.value("label").toString() + ": " + chip.value("value").toString());
+    }
+    return chips;
 }
 
 QJsonObject json(const char *text)
@@ -57,7 +79,7 @@ private slots:
         QTest::addColumn<QString>("name");
         for (const char *name : {"bec_beamline_states", "bec_code_read", "bec_code_search", "bec_code_traceback",
                                  "bec_device_diagnose", "bec_device_read", "bec_devices", "bec_diagnose", "bec_docs_search",
-                                 "bec_log_analysis", "bec_log_range", "bec_logs", "bec_queue", "bec_scan_help",
+                                 "bec_log_analysis", "bec_log_range", "bec_logs", "bec_ping", "bec_queue", "bec_scan_help",
                                  "bec_scan_history", "bec_scans", "bec_status", "mcp_status"})
             QTest::newRow(name) << QString::fromLatin1(name);
     }
@@ -87,6 +109,83 @@ private slots:
         QCOMPARE(table.value("rows").toArray().size(), 5);
         QCOMPARE(table.value("note").toString(), QString("Showing 1–5 of 216"));
         QVERIFY(!find(devices.value("stats").toArray(), [](const QJsonObject &s) { return s.value("label") == "positioner"; }).isEmpty());
+    }
+
+    void showsWhatRunsAndWaitsInTheQueue()
+    {
+        const QJsonObject queue = card("bec_queue", "bec_queue_running");
+        QCOMPARE(chips(queue, "badges"), QStringList({"primary: RUNNING, locked: warn"}));
+        QCOMPARE(chips(queue, "stats"), QStringList({"primary waiting: 1"}));
+        QCOMPARE(row(queue, 0), QStringList({"12", "line_scan", "RUNNING", "10 of 50 · 20 % · about 3 min left"}));
+        QCOMPARE(row(queue, 1), QStringList({"–", "line_scan", "PENDING", "samx [-5, 5], steps=50, exp_time=0.1, relative=True"}));
+        QCOMPARE(row(queue, 2), QStringList({"10", "line_scan", "COMPLETED", ""}));
+        QCOMPARE(row(queue, 3), QStringList({"11", "line_scan", "STOPPED", "user"}));
+        // the lock is a finding already
+        QCOMPARE(queue.value("findings").toArray().size(), 1);
+    }
+
+    void showsOtherQueuesAndWhatTheListLeavesOut()
+    {
+        const QJsonObject queue = buildCard("bec_queue", json(R"({"summary": "s", "data": {
+            "queues": {"alignment": {"status": "PAUSED", "locks": [], "size": 12, "items": [
+                {"position": 0, "status": "PENDING", "requests": [{"request": "mv", "scan_number": null, "args": ""}],
+                 "waiting_for_device_locks": ["samx", "samy"], "more_requests": 2}]}},
+            "running": null, "history": []}})"));
+        QCOMPARE(row(queue, 0), QStringList({"–", "mv (alignment)", "PENDING", "waits for samx, samy"}));
+        QCOMPARE(chips(queue, "stats"), QStringList({"alignment waiting: 12"}));
+        QCOMPARE(queue.value("table").toObject().value("note").toString(), QString("13 more waiting"));
+    }
+
+    void showsBeamlineStatesAndTheInterlock()
+    {
+        const QJsonObject states = card("bec_beamline_states", "bec_beamline_states_tripped");
+        QCOMPARE(chips(states, "badges"), QStringList({"interlock tripped: error", "queue locked: warn"}));
+        QCOMPARE(row(states, 0), QStringList({"samx_in_range", "valid", "samx within limits", "3.2 s"}));
+        QCOMPARE(row(states, 1), QStringList({"shutter_open", "invalid", "Shutter is closed", "3.2 s"}));
+        QCOMPARE(row(states, 0, "tone").at(1), QString("ok"));
+        QCOMPARE(row(states, 1, "tone").at(1), QString("error"));
+        QCOMPARE(row(states, 2, "tone").at(1), QString("warn"));
+    }
+
+    void showsServicesThatAreMissingOrMeasureNothing()
+    {
+        const QJsonObject status = card("bec_status", "bec_status_missing");
+        QCOMPARE(row(status, 0), QStringList({"DeviceServer", "RUNNING", "1.5 %", "321 MB", "60 min", "4.1.6"}));
+        QCOMPARE(row(status, 1), QStringList({"ScanServer", "RUNNING", "–", "–", "–", "4.1.6"}));
+        QCOMPARE(row(status, 2), QStringList({"ScanBundler", "MISSING", "–", "–", "–", "–"}));
+        QCOMPARE(row(status, 2, "tone").at(1), QString("error"));
+    }
+
+    void showsThePing()
+    {
+        const QJsonObject ping = card("bec_ping");
+        QCOMPARE(chips(ping, "badges"), QStringList({"Redis localhost:6379 · 10.4 ms: ok"}));
+        QCOMPARE(chips(ping, "stats"), QStringList({"services: 4", "clients: 2"}));
+    }
+
+    void describesADeviceByWhatIsSet()
+    {
+        const QJsonObject device = buildCard("bec_device_info", json(R"({"summary": "s", "data": {
+            "name": "samx", "type": "positioner", "device_class": "SimPositioner", "enabled": true, "read_only": false,
+            "readout_priority": "baseline", "description": null, "egu": "mm", "tags": [], "hinted_signals": ["samx"],
+            "device_config": {"delay": 1}, "signal_count": 7}})"));
+        QCOMPARE(row(device, 0), QStringList({"name", "samx"}));
+        QCOMPARE(row(device, 3), QStringList({"enabled", "yes"}));
+        QCOMPARE(row(device, 5), QStringList({"read only", "no"}));
+        QCOMPARE(row(device, 6), QStringList({"egu", "mm"}));
+        QCOMPARE(row(device, 7), QStringList({"hinted signals", "samx"}));
+        QCOMPARE(row(device, 8), QStringList({"device config", "{\"delay\":1}"}));
+    }
+
+    void listsLogMessagesAndNamesEachAlarmOnce()
+    {
+        const QJsonObject logs = buildCard("bec_logs", json(R"({"summary": "s", "findings": ["Error: MAJOR alarm on samx, raised once: limit"],
+            "data": {"alarms": [{"severity": "MAJOR", "device": "samx", "count": 1, "message": "limit"}],
+                     "entries": [{"service": "ScanServer", "level": "ERROR", "count": 3, "message": "failed"}]}})"));
+        QCOMPARE(logs.value("findings").toArray().size(), 1);
+        const QJsonObject line = logs.value("lines").toArray().first().toObject();
+        QCOMPARE(line.value("text").toString(), QString("failed"));
+        QVERIFY(line.value("meta").toString().startsWith("ScanServer · ERROR ×3"));
     }
 
     void splitsFindingsIntoTextAndNextStep()
