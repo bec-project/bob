@@ -595,7 +595,8 @@ void Chat::onChanged(const QString &sessionID, int areas)
     const bool child = all || m_children.contains(sessionID);
     int dirty = 0;
     if (areas & EventEffect::Sessions)
-        dirty |= SessionList | (open ? Thread | Current : 0);
+        // an undo, also one in another window, marks the changes it took back
+        dirty |= SessionList | (open ? Thread | Current | Changes : 0);
     if (areas & EventEffect::Status)
         dirty |= SessionList | (open ? Thread | Current | Usage : 0) | (child ? Children | Current : 0);
     if (areas & EventEffect::Messages)

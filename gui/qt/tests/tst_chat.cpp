@@ -218,6 +218,23 @@ private slots:
         QCOMPARE(m_chat->draft(), QString());
     }
 
+    void marksWhatAnotherWindowUndid()
+    {
+        const QJsonObject patch{{"info", QJsonObject{{"id", "msg_2"}, {"sessionID", "ses_1"}, {"role", "assistant"}, {"parentID", "msg_1"}}},
+                                {"parts", QJsonArray{QJsonObject{{"id", "prt_1"}, {"type", "patch"}}}}};
+        m_server->answers.insert(QStringLiteral("GET /session/ses_1/message"), QJsonArray{prompt("msg_1", "write it"), patch});
+        m_server->answers.insert(QStringLiteral("GET /session/ses_1/diff"), QJsonArray{QJsonObject{{"file", "scan.py"}}});
+        connectChat();
+        QTRY_COMPARE(m_chat->changedFiles(), 1);
+        QVERIFY(!m_chat->changes().first().toMap().value("undone").toBool());
+        QSignalSpy changed(m_chat.get(), &Chat::changesChanged);
+        QTest::qWait(100);
+        changed.clear();
+        m_server->push(QStringLiteral("session.updated"), {{"info", session("ses_1", 2, "msg_1")}});
+        QTRY_VERIFY(!changed.isEmpty());
+        QVERIFY(m_chat->changes().first().toMap().value("undone").toBool());
+    }
+
     void countsTheUsersMessages()
     {
         // a compaction and what OpenCode says after it are messages of the user's role too
