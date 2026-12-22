@@ -116,6 +116,18 @@ Rectangle {
             }
         }
     }
+    // the totals fade out where more of them follow
+    Rectangle {
+        visible: !flick.atXEnd
+        anchors.right: flick.right
+        width: 32
+        height: parent.height - 1
+        gradient: Gradient {
+            orientation: Gradient.Horizontal
+            GradientStop { position: 0; color: Qt.alpha(Theme.surface, 0) }
+            GradientStop { position: 1; color: Theme.surface }
+        }
+    }
     AppButton {
         id: compact
         anchors.right: parent.right
