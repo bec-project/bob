@@ -112,27 +112,28 @@ TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double
     return stats;
 }
 
+// Both round first and choose the unit then: 119.6 s is 2 min 0 s, not 1 min 60 s.
 QString formatTokens(double value)
 {
     if (value < 1000)
         return QString::number(qint64(value));
-    if (value < 10000)
+    if (value < 9950)
         return fixed(value / 1000, 1) + QLatin1Char('k');
-    if (value < 1000000)
+    if (value < 999500)
         return QString::number(qint64(std::round(value / 1000))) + QLatin1Char('k');
     return fixed(value / 1000000, 1) + QLatin1Char('M');
 }
 
 QString formatDuration(double ms)
 {
-    const double seconds = ms / 1000;
-    if (seconds < 1)
+    if (ms < 999.5)
         return QStringLiteral("%1 ms").arg(qint64(std::round(ms)));
-    if (seconds < 60)
-        return QStringLiteral("%1 s").arg(fixed(seconds, 1));
-    const qint64 minutes = qint64(std::floor(seconds / 60));
+    if (ms < 59950)
+        return QStringLiteral("%1 s").arg(fixed(ms / 1000, 1));
+    const qint64 seconds = qint64(std::round(ms / 1000));
+    const qint64 minutes = seconds / 60;
     if (minutes < 60)
-        return QStringLiteral("%1 min %2 s").arg(minutes).arg(qint64(std::round(std::fmod(seconds, 60))));
+        return QStringLiteral("%1 min %2 s").arg(minutes).arg(seconds % 60);
     return QStringLiteral("%1 h %2 min").arg(minutes / 60).arg(minutes % 60);
 }
 

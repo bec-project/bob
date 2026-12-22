@@ -200,10 +200,15 @@ void TestLogic::formatsNumbers()
 {
     QCOMPARE(formatTokens(999), QStringLiteral("999"));
     QCOMPARE(formatTokens(1234), QStringLiteral("1.2k"));
+    QCOMPARE(formatTokens(9999), QStringLiteral("10k"));
     QCOMPARE(formatTokens(262144), QStringLiteral("262k"));
+    QCOMPARE(formatTokens(999999), QStringLiteral("1.0M"));
     QCOMPARE(formatTokens(1500000), QStringLiteral("1.5M"));
     QCOMPARE(formatDuration(450), QStringLiteral("450 ms"));
+    QCOMPARE(formatDuration(999.6), QStringLiteral("1.0 s"));
     QCOMPARE(formatDuration(2100), QStringLiteral("2.1 s"));
+    QCOMPARE(formatDuration(59960), QStringLiteral("1 min 0 s"));
+    QCOMPARE(formatDuration(119600), QStringLiteral("2 min 0 s"));
     QCOMPARE(formatDuration(125000), QStringLiteral("2 min 5 s"));
     QCOMPARE(formatDuration(3720000), QStringLiteral("1 h 2 min"));
     QCOMPARE(formatCost(0.5), QStringLiteral("$0.50"));
