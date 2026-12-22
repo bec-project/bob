@@ -153,7 +153,7 @@ Dialog {
                         }
                     }
                     AppButton {
-                        visible: dialog.held && Bob.status.runningConfig !== Bob.status.config
+                        visible: dialog.held && Bob.status.otherConfig
                         text: qsTr("Restart with %1").arg(Desktop.fileName(Bob.status.config ?? ""))
                         tip: qsTr("Stop bob for every app that holds it and start it with %1").arg(Bob.status.config ?? "")
                         onClicked: {
@@ -170,7 +170,7 @@ Dialog {
                         if (!dialog.held)
                             return ""
                         let line = qsTr("This app holds your bob, started with %1. Leaving ends its hold and goes back to the connect screen; bob stops 90 seconds after no app holds it.").arg(Bob.status.runningConfig)
-                        if (Bob.status.runningConfig !== Bob.status.config)
+                        if (Bob.status.otherConfig)
                             line += " " + qsTr("This app asked for %1; bob already ran with the other one, so the app joined that.").arg(Bob.status.config)
                         return line
                     }

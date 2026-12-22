@@ -47,6 +47,15 @@ QString BobStatus::stateName() const
     return {};
 }
 
+bool BobStatus::runsOtherConfig() const
+{
+    if (state != Joined || runningConfig == config)
+        return false;
+    // empty when the file is gone
+    const QString running = QFileInfo(runningConfig).canonicalFilePath();
+    return running.isEmpty() || running != QFileInfo(config).canonicalFilePath();
+}
+
 QVariantMap BobStatus::toVariant() const
 {
     QVariantMap map{{QStringLiteral("state"), stateName()}};
@@ -62,6 +71,7 @@ QVariantMap BobStatus::toVariant() const
         map.insert(QStringLiteral("name"), name);
         map.insert(QStringLiteral("config"), config);
         map.insert(QStringLiteral("runningConfig"), runningConfig);
+        map.insert(QStringLiteral("otherConfig"), runsOtherConfig());
         map.insert(QStringLiteral("consumers"), consumers);
         break;
     case Lost:

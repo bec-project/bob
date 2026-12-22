@@ -523,7 +523,7 @@ void Chat::evaluateJoin()
         setPhase(QStringLiteral("setup"), QStringLiteral("bob's broker sent a connection without URL or password"));
         return;
     }
-    m_offerRestart = status.runningConfig != status.config;
+    m_offerRestart = status.runsOtherConfig();
     connectTo(connection->toVariantMap());
 }
 

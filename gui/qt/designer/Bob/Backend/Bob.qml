@@ -8,6 +8,7 @@ QtObject {
         name: "bob-501-6c788c03",
         config: "/home/me/bob.toml",
         runningConfig: "/home/me/bob.toml",
+        otherConfig: false,
         consumers: 1,
         connection: { url: "http://127.0.0.1:52997", name: "bob-501-6c788c03" }
     })

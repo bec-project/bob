@@ -34,8 +34,10 @@ struct BobStatus
 
     static BobStatus idle(const QString &error = {});
     QString stateName() const;
+    // Joined: bob runs with another file than `config`; two paths to one file are the same
+    bool runsOtherConfig() const;
     // {state: "idle", error}, {state: "joining", config}, {state: "joined", connection, name,
-    // config, runningConfig, consumers} or {state: "lost", reason, config, name}
+    // config, runningConfig, otherConfig, consumers} or {state: "lost", reason, config, name}
     QVariantMap toVariant() const;
     bool operator==(const BobStatus &other) const;
     bool operator!=(const BobStatus &other) const { return !(*this == other); }

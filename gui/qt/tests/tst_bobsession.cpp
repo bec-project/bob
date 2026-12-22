@@ -199,6 +199,23 @@ private slots:
         QTRY_COMPARE(session.status().state, BobStatus::Joined);
         QCOMPARE(session.status().config, m_config);
         QCOMPARE(session.status().runningConfig, QStringLiteral("/elsewhere/bob.toml"));
+        QVERIFY(session.status().runsOtherConfig());
+        session.leave();
+    }
+
+    void takesTwoPathsToOneConfigForTheSame()
+    {
+        // the broker reports the path its first client used
+        const QString link = m_dir.filePath(QStringLiteral("link.toml"));
+        QVERIFY(QFile::link(m_config, link));
+        const QString socket = m_dir.filePath(QStringLiteral("link.sock"));
+        FakeBroker broker(socket, up, m_config);
+        BobSession session;
+        session.join(printingSocket(socket), link);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(session.status().runningConfig, m_config);
+        QVERIFY(!session.status().runsOtherConfig());
+        QCOMPARE(session.status().toVariant().value("otherConfig"), QVariant(false));
         session.leave();
     }
 
@@ -443,7 +460,7 @@ private slots:
         joined.runningConfig = QStringLiteral("b");
         joined.consumers = 2;
         const QVariantMap expected{{"state", "joined"}, {"connection", QVariantMap{{"url", "u"}}}, {"name", "c"},
-                                   {"config", "a"}, {"runningConfig", "b"}, {"consumers", 2}};
+                                   {"config", "a"}, {"runningConfig", "b"}, {"otherConfig", true}, {"consumers", 2}};
         QCOMPARE(joined.toVariant(), expected);
         const QVariantMap idle = BobStatus::idle().toVariant();
         QCOMPARE(idle.value("state").toString(), QStringLiteral("idle"));
