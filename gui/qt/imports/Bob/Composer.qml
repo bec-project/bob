@@ -24,6 +24,10 @@ Item {
         if (ready)
             Chat.sendDraft()
     }
+    // Not forced: an open dialog keeps the keyboard, and hands it over when it closes.
+    function takeKeyboard() {
+        scroll.focus = true
+    }
     function step(up) {
         if (input.selectedText !== "")
             return false
@@ -41,11 +45,11 @@ Item {
             composer.showDraft()
         }
         function onComposeRequested() {
-            scroll.focus = true
+            composer.takeKeyboard()
         }
     }
     readonly property string sessionId: Chat.currentId
-    onSessionIdChanged: scroll.focus = true
+    onSessionIdChanged: takeKeyboard()
     Component.onCompleted: showDraft()
 
     ColumnLayout {
@@ -95,7 +99,6 @@ Item {
 
                 ScrollView {
                     id: scroll
-                    // never forced: an open dialog keeps the keyboard, and hands it over when it closes
                     focus: true
                     Layout.fillWidth: true
                     Layout.preferredHeight: Math.min(260, Math.max(48, input.implicitHeight))

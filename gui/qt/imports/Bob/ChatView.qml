@@ -5,7 +5,7 @@ import Bob.Backend
 // The chat: the chat list, the open chat with its composer, and the side panels. Below 900 px the
 // chat list and the open side panel float over the chat instead of narrowing it, and so does a side
 // panel that would leave the chat too little room beside a chat list.
-Item {
+FocusScope {
     id: view
 
     signal settingsRequested()
@@ -18,6 +18,18 @@ Item {
     readonly property bool panelFloats: narrow || panelRoom < 280
     // at most this wide when it floats
     readonly property int floatingWidth: Math.min(340, width)
+
+    // What had the keyboard is gone, hidden or disabled when the area around it has it: the composer
+    // takes over.
+    focus: true
+    readonly property Item keyboard: activeFocus ? Window.activeFocusItem : null
+    readonly property bool idle: keyboard !== null && (keyboard === view || !keyboard.visible
+        || ((keyboard instanceof ListView || keyboard instanceof Loader) && !keyboard.activeFocusOnTab))
+    onIdleChanged: Qt.callLater(handOver)
+    function handOver() {
+        if (idle)
+            composer.takeKeyboard()
+    }
 
     // the page keys scroll the chat, wherever the focus is
     Keys.onPressed: event => {
@@ -91,6 +103,7 @@ Item {
                 }
             }
             Composer {
+                id: composer
                 Layout.fillWidth: true
             }
         }
