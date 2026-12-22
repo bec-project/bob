@@ -15,7 +15,7 @@ Rectangle {
         return "<font color=\"" + Theme.text2 + "\"><b>" + value + "</b></font>"
     }
 
-    visible: usage.turns > 0
+    visible: usage.prompts > 0
     implicitHeight: 32
     color: Theme.surface
     clip: true
@@ -44,7 +44,7 @@ Rectangle {
             spacing: 12
 
             Stat {
-                text: qsTr("%1 %2").arg(bar.b(bar.usage.turns)).arg(bar.usage.turns === 1 ? qsTr("message") : qsTr("messages"))
+                text: qsTr("%1 %2").arg(bar.b(bar.usage.prompts)).arg(bar.usage.prompts === 1 ? qsTr("message") : qsTr("messages"))
             }
             Separator {}
             Stat {

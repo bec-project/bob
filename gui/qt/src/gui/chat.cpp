@@ -451,9 +451,13 @@ void Chat::updateUsage()
     double cost = 0;
     double time = 0;
     int tools = 0;
+    int prompts = 0;
     std::optional<TurnStats> last;
     const double clock = now();
     for (const Turn &turn : turns) {
+        // not the messages OpenCode adds when it compacts the chat
+        if (turn.user >= 0 && !promptText(entries[turn.user]).isEmpty())
+            ++prompts;
         const TurnStats stats = turnStats(entries, turn, clock);
         tokens += stats.tokens;
         cost += stats.cost;
@@ -466,7 +470,7 @@ void Chat::updateUsage()
     const double context = last ? last->contextTokens : 0;
     const double limit = last ? obj(m_client->model({last->providerID, last->modelID}), "limit").value(QStringLiteral("context")).toDouble() : 0;
     const QVariantMap usage{
-        {QStringLiteral("turns"), int(turns.size())},
+        {QStringLiteral("prompts"), prompts},
         {QStringLiteral("time"), formatDuration(time)},
         {QStringLiteral("input"), formatTokens(tokens.input)},
         {QStringLiteral("output"), formatTokens(tokens.output)},

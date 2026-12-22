@@ -329,6 +329,13 @@ void TestLogic::exportsTheChatAsMarkdown()
     QVERIFY(!markdown.contains("Let me check."));
     QVERIFY(ChatLogic::chatMarkdown(session, {prompt, answer}, true, exported, 99999).contains("Let me check."));
 
+    MessageEntry summary = assistant("msg_4", "msg_3", 4100, 5100);
+    summary.info.insert("summary", true);
+    summary.parts = {json(R"({"id":"p5","type":"text","text":"So far: all is well."})")};
+    const QString compacted = ChatLogic::chatMarkdown(session, {prompt, answer, compaction("msg_3", 4000), summary}, false, exported, 99999);
+    QCOMPARE(compacted.count("## You"), 1);
+    QVERIFY2(compacted.contains("out*\n\n## Summary of the earlier chat\n\nSo far: all is well.\n"), qPrintable(compacted));
+
     QCOMPARE(ChatLogic::exportFileName(session), QStringLiteral("Beamline-healthcheck.md"));
     QCOMPARE(ChatLogic::exportFileName({}), QStringLiteral("chat.md"));
 }

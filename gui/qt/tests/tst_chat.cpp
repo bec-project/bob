@@ -197,6 +197,22 @@ private slots:
         QCOMPARE(m_chat->draft(), QString());
     }
 
+    void countsTheUsersMessages()
+    {
+        // a compaction and what OpenCode says after it are messages of the user's role too
+        auto own = [](const QString &id, const QJsonObject &part) {
+            return QJsonObject{{"info", QJsonObject{{"id", id}, {"sessionID", "ses_1"}, {"role", "user"}}}, {"parts", QJsonArray{part}}};
+        };
+        m_server->answers.insert("GET /session/ses_1/message", QJsonArray{
+            prompt("msg_1", "Is it healthy?"),
+            own("msg_2", {{"id", "prt_2"}, {"type", "compaction"}, {"auto", true}}),
+            own("msg_3", {{"id", "prt_3"}, {"type", "text"}, {"text", "Continue"}, {"synthetic", true}}),
+            prompt("msg_4", "And now?")});
+        m_server->answers.insert("GET /session", QJsonArray{session("ses_1", 1)});
+        connectChat();
+        QTRY_COMPARE(m_chat->usage()["prompts"].toInt(), 2);
+    }
+
     void stepsThroughEarlierPrompts()
     {
         m_server->answers.insert(QStringLiteral("GET /session/ses_1/message"),

@@ -182,13 +182,15 @@ QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entr
               << QString();
     }
     for (const Turn &turn : groupTurns(entries)) {
-        if (turn.user >= 0)
-            lines << QStringLiteral("## You") << QString() << partsText(entries[turn.user].parts, QStringLiteral("text")) << QString();
+        const QString prompt = turn.user >= 0 ? partsText(entries[turn.user].parts, QStringLiteral("text")) : QString();
+        if (!prompt.isEmpty())
+            lines << QStringLiteral("## You") << QString() << prompt << QString();
         if (turn.steps.isEmpty())
             continue;
         QStringList tools;
         QStringList answers;
         QStringList thoughts;
+        const bool summary = entries[turn.steps.first()].info.value(QStringLiteral("summary")).toBool();
         for (int index : turn.steps) {
             const QList<QJsonObject> &parts = entries[index].parts;
             for (const QJsonObject &part : parts) {
@@ -201,7 +203,7 @@ QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entr
             if (!answer.isEmpty())
                 answers << answer;
         }
-        lines << QStringLiteral("## Assistant") << QString();
+        lines << (summary ? QStringLiteral("## Summary of the earlier chat") : QStringLiteral("## Assistant")) << QString();
         if (!thoughts.isEmpty())
             lines << QStringLiteral("<details><summary>Thinking</summary>") << QString() << thoughts << QString()
                   << QStringLiteral("</details>") << QString();

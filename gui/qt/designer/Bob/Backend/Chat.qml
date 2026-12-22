@@ -20,7 +20,7 @@ QtObject {
     property string revertID: ""
     property bool running: false
     property string draft: ""
-    property var usage: ({ turns: 1, time: "4.2 s", input: "5.5k", output: "380", reasoning: "40", cached: "3.0k",
+    property var usage: ({ prompts: 1, time: "4.2 s", input: "5.5k", output: "380", reasoning: "40", cached: "3.0k",
                            context: "5.4k", contextTokens: 5400, limit: "262k", limitTokens: 262144, fill: 0.02,
                            tools: 1, cost: "" })
     property var modelOptions: [{ key: "psi/qwen", label: "Qwen3.8-27B" }, { key: "psi/gemma", label: "Gemma 4" }]
