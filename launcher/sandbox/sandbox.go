@@ -15,9 +15,8 @@ import (
 	"time"
 )
 
-// bob runs OpenCode on the host under Anthropic's sandbox-runtime (srt.go), which builds a
-// bubblewrap sandbox with its own namespaces and no network. It needs no kernel modules or root
-// access.
+// bob runs OpenCode on the host under Anthropic's sandbox-runtime (srt.go), which needs no kernel
+// modules or root access.
 
 // runtimeName is what Connection.Runtime reports, and the app shows beside the sandbox's name.
 const runtimeName = "srt"
@@ -29,7 +28,7 @@ var sandboxSupported = runtime.GOOS == "linux" || runtime.GOOS == "darwin"
 const openCodeProvider = "self-hosted"
 
 const (
-	// sandboxServer is OpenCode's address in the sandbox.
+	// sandboxServer is OpenCode's address in the sandbox on Linux.
 	sandboxServer = "127.0.0.1:4096"
 )
 

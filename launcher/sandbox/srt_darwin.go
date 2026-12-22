@@ -11,9 +11,9 @@ import (
 
 // On macOS, srt confines the sandbox with Seatbelt (sandbox-exec). The sandbox shares the host's
 // network: srt's profile lets it reach only srt's proxy ports, and with allowLocalBinding it may
-// also bind loopback ports and connect to any of them. OpenCode cannot serve on a Unix socket, so
-// on macOS it serves on a loopback port of this machine, and bob-manager forwards the app's way
-// in to it. That also lets the sandbox reach every other loopback port, such as a local Redis:
+// also listen on any address of the Mac and connect to every loopback port. OpenCode cannot serve
+// on a Unix socket, so on macOS it serves on a loopback port of this machine, and bob-manager
+// forwards the app's way in to it. That also lets the sandbox reach a local Redis, for example:
 // macOS is a development platform for bob, weaker than Linux.
 
 // maxSocketPath is the longest path macOS takes for a Unix socket.

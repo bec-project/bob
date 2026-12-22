@@ -2,5 +2,5 @@
 
 package sandbox
 
-// hideFromSandbox does nothing where bob's sandbox does not run.
+// hideFromSandbox does nothing on macOS, where the helper holds no way in to protect.
 func hideFromSandbox() error { return nil }

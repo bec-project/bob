@@ -17,12 +17,12 @@ import (
 	"time"
 )
 
-// This variant of bob runs OpenCode under Anthropic's sandbox-runtime (srt) the way srt is meant
-// to be used: srt's command line on Node.js, its settings file, its seccomp filter and its
-// proxies. srt builds the bubblewrap sandbox, removes its network and runs HTTP and SOCKS proxies
-// on the host that only let through the domains bob.toml names; inside, socat bridges the
-// proxies' Unix sockets to localhost ports and the proxy variables point at them. srt's filter
-// refuses creating Unix sockets and new namespaces in the sandbox.
+// bob runs OpenCode under Anthropic's sandbox-runtime (srt) the way srt is meant to be used: srt's
+// command line on Node.js, its settings file, its seccomp filter and its proxies. On Linux, srt
+// builds a bubblewrap sandbox, removes its network and runs HTTP and SOCKS proxies on the host
+// that only let through the domains bob.toml names; inside, socat bridges the proxies' Unix
+// sockets to localhost ports and the proxy variables point at them. srt's filter refuses creating
+// Unix sockets and new namespaces in the sandbox. srt_darwin.go says what differs on macOS.
 //
 // bob-manager adds only what srt has no setting for: the app's way in (see tunnel.go) and
 // OpenCode's MCP-only tool rules.
@@ -30,11 +30,11 @@ import (
 // systemCertificates is RHEL's bundle of the authorities the host trusts.
 const systemCertificates = "/etc/pki/tls/certs/ca-bundle.crt"
 
-// hostLoopbackName is the name OpenCode reaches this machine's loopback by: srt sets NO_PROXY so
-// that "localhost" and 127.0.0.1 skip its proxy and stay in the sandbox, where nothing listens.
-// RHEL's /etc/hosts maps localhost4.localdomain4 to 127.0.0.1 alone, and srt's domain list takes
-// only names with a dot; srt's proxy resolves it there and lets it through because the literal
-// address and port are on the list too (srt's README: "Resolved-address check").
+// hostLoopbackName is the name OpenCode reaches this machine's loopback by on Linux: srt sets
+// NO_PROXY so that "localhost" and 127.0.0.1 skip its proxy and stay in the sandbox, where nothing
+// listens. RHEL's /etc/hosts maps localhost4.localdomain4 to 127.0.0.1 alone, and srt's domain list
+// takes only names with a dot; srt's proxy resolves it there and lets it through because the
+// literal address and port are on the list too (srt's README: "Resolved-address check").
 const hostLoopbackName = "localhost4.localdomain4"
 
 // srtSettings is srt's settings file (see its README).

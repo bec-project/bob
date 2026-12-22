@@ -71,8 +71,9 @@ bob-manager rejects any setting it does not know and names it.
   such as `bec`; it requires `url`). Connection JSON's `mcpServers` maps every server to
   `{"url", "plugin"}`, where `url` is how this machine reaches it: `localhost` becomes
   `127.0.0.1`.
-- **Access:** OpenCode serves its API (`serve`) on `127.0.0.1:4096` in the sandbox with a
-  generated password; bob-manager forwards a generated port on `sandbox.bind_address` to it.
+- **Access:** OpenCode serves its API (`serve`) on `127.0.0.1:4096` in the sandbox (on macOS on a
+  free loopback port of the Mac) with a generated password; bob-manager forwards a generated port
+  on `sandbox.bind_address` to it.
   bob's GUI is its user interface. The default bind address is `127.0.0.1`. An explicit remote
   bind needs protected TLS ingress. The connection names `127.0.0.1` when bob listens on every
   interface; remote clients must use the host's reachable address instead.
@@ -95,7 +96,7 @@ isolated environment in which the helper and OpenCode run.
 | [`main.go`](../cmd/bob-manager/main.go) | Load configuration, parse arguments, handle signals, and dispatch to the locator, `--broker`, or `--sandbox-helper` mode. |
 | [`broker.go`](../cmd/bob-manager/broker.go) | Hold the per-user lock, serve `broker.sock`, track client leases, and decide when to start or stop the shared backend. |
 | [`sandbox.Manager`](manager.go) | Own backend resources: validate and prepare policy, start host MCP servers and srt, check readiness and policy, and clean up processes and tunnels. Its `Start`, `Check`, and `Stop` calls are serialized by the broker. |
-| [`RunSandboxHelper`](tunnel.go) | Run inside the sandbox, accept the inherited Unix listener, forward connections to sandbox-local OpenCode, and launch and wait for OpenCode. |
+| [`RunSandboxHelper`](tunnel.go) | Run inside the sandbox, check its confinement, and launch and wait for OpenCode. On Linux, also accept the inherited Unix listener and forward connections to sandbox-local OpenCode; on macOS, end OpenCode with bob-manager. |
 
 Startup and shutdown follow this sequence:
 
@@ -115,9 +116,10 @@ Startup and shutdown follow this sequence:
    the temporary run directory, and stops its managed host MCP processes. Persistent sessions
    remain. Unresolved host MCP processes remain recorded for a cleanup retry.
 
-The incoming API path is client HTTP → host TCP listener → `server.sock` → sandbox helper →
-OpenCode at sandbox-local `127.0.0.1:4096`. The manager creates `server.sock` and passes its
-listening descriptor into the sandbox as stdin. The broker connection carries lifecycle JSON;
+On Linux, the incoming API path is client HTTP → host TCP listener → `server.sock` → sandbox
+helper → OpenCode at sandbox-local `127.0.0.1:4096`. The manager creates `server.sock` and passes
+its listening descriptor into the sandbox as stdin. On macOS it is client HTTP → host TCP listener
+→ OpenCode at a loopback port of the Mac. The broker connection carries lifecycle JSON;
 it does not carry OpenCode API traffic. Outgoing provider and MCP traffic uses srt's proxies
 (see [Network policy](#network-policy)).
 
@@ -200,8 +202,8 @@ srt's `dist/cli.js`. macOS is weaker than Linux, so use it for development only:
 
 - The sandbox shares the Mac's network. OpenCode cannot serve on a Unix socket, so it serves on a
   loopback port, which needs srt's `allowLocalBinding`. That also lets the sandbox connect to every
-  loopback port of the Mac, a local Redis included; other hosts are still reached only through
-  srt's proxy.
+  loopback port of the Mac, a local Redis included, and listen on any address of the Mac, where
+  other machines can connect; other hosts are still reached only through srt's proxy.
 - `localhost` and `127.0.0.1` in bob.toml are reached directly on loopback, so a local MCP server
   sees `Host: 127.0.0.1:<port>` and needs no `--allowed-hosts`.
 - The helper changes `localhost` in srt's proxy URLs to `127.0.0.1` before starting OpenCode:
@@ -287,19 +289,21 @@ and broadcast addresses and this host's own addresses.
 In bob.toml, `localhost` and `127.0.0.1` mean this machine; its own host name does not work, since
 srt refuses this host's addresses. Any other host needs its full name, with the domain, which srt's
 list requires: bob-manager refuses short names, and other names for loopback, before it starts
-anything. srt's `NO_PROXY` sends `localhost`,
-`127.0.0.1` and private networks past the proxy into the sandbox's own loopback, where nothing
-listens, so OpenCode reaches such an endpoint as
+anything. An address works too, also one of a private network: srt's `NO_PROXY` lists those as
+ranges, which OpenCode's runtime ignores.
+
+On Linux, `NO_PROXY` sends `localhost` and `127.0.0.1` past the proxy into the sandbox's own
+loopback, where nothing listens, so OpenCode reaches this machine as
 `localhost4.localdomain4:<port>`, which RHEL's `/etc/hosts` maps to 127.0.0.1 alone. bob-manager
 allows that name and `127.0.0.1:<port>`; srt's proxy resolves the name on the host and lets the
 loopback address through because the literal is on the list (srt's README, "Resolved-address
 check"). The MCP server sees that name in the `Host` header, so it must accept it, for the BEC
 MCP server with `--allowed-hosts localhost4.localdomain4:<port>`.
 
-srt has no way in: nothing outside its sandbox can reach a server inside. bob-manager listens on
-a Unix socket in the run directory and hands that listening socket to srt as standard input,
-which srt passes on to the command it runs. The helper accepts on it and pipes each connection to
-OpenCode on the sandbox's own `127.0.0.1:4096`; srt's filter refuses creating Unix sockets, not
+On Linux, srt has no way in: nothing outside its sandbox can reach a server inside. bob-manager
+listens on a Unix socket in the run directory and hands that listening socket to srt as standard
+input, which srt passes on to the command it runs. The helper accepts on it and pipes each connection
+to OpenCode on the sandbox's own `127.0.0.1:4096`; srt's filter refuses creating Unix sockets, not
 accepting on an inherited one (its README: "Unix Socket Restrictions"). bob-manager forwards a
 TCP listener on `sandbox.bind_address` to that socket. Only the Unix socket goes in: a TCP socket
 made outside belongs to the host's network, and code in the sandbox that got hold of it could
@@ -373,7 +377,8 @@ BOB_SANDBOX_TEST_SRT=/path/to/sandbox-runtime/dist/cli.js \
 
 On macOS, use the same environment variables with `python3 ci/sandbox_macos_test.py -v`.
 That suite checks real Seatbelt startup, MCP-only chat, restart and session resumption with
-poisoned legacy configuration. It also runs the sandbox helper against a synthetic proxy to
+poisoned legacy configuration, and that no process outlives a killed bob-manager or srt, as the
+Linux suite does. It also runs the sandbox helper against a synthetic proxy to
 check that outgoing requests work without resolving `localhost`. Cleanup tracks test-owned
 descendants on macOS, including children in separate process groups. The missing-seccomp-helper
 check is Linux-only and skipped.
