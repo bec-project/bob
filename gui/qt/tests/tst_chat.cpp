@@ -117,6 +117,27 @@ private slots:
         QCOMPARE(m_chat->draft(), QString());
     }
 
+    void givesAPromptBackWhoseConnectionClosed()
+    {
+        m_server->delays.insert(promptRequest, 60000);
+        m_chat->setDraft(QStringLiteral("read samx"));
+        m_chat->sendDraft();
+        m_chat->setDraft(QStringLiteral("read samy"));
+        m_chat->sendDraft();
+        m_chat->setDraft(QStringLiteral("and samz"));
+        m_chat->disconnect();
+        QCOMPARE(m_chat->draft(), QStringLiteral("read samx\nread samy\nand samz"));
+
+        // one that arrived stays sent
+        m_server->delays.clear();
+        connectChat();
+        m_chat->sendDraft();
+        QTRY_COMPARE(m_server->requests.count(promptRequest), 1);
+        QTest::qWait(500);
+        connectChat();
+        QCOMPARE(m_chat->draft(), QString());
+    }
+
     void makesOneChatForItsFirstPrompt()
     {
         m_chat->selectSession(QString());

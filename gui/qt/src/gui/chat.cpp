@@ -542,6 +542,9 @@ void Chat::resetViews()
     m_currentId.clear();
     m_creating = false;
     m_answering.clear();
+    // nobody says any more whether these arrived
+    while (!m_sending.isEmpty())
+        returnToDraft(m_sending.takeLast());
     // its rows show the sub-agents' steps
     m_thread->reset();
     qDeleteAll(m_children);
@@ -654,32 +657,36 @@ void Chat::setDraft(const QString &text)
 void Chat::sendDraft()
 {
     const QString prompt = m_draft.trimmed();
-    const bool sent = submit(prompt, [this, prompt] {
-        // in front of what was typed since
-        setDraft(m_draft.trimmed().isEmpty() ? prompt : prompt + QLatin1Char('\n') + m_draft);
-    });
-    if (!sent)
+    if (!submit(prompt, true))
         return;
+    m_sending << prompt;
     m_sent << prompt;
     setDraft({});
 }
 
-void Chat::send(const QString &text)
+void Chat::returnToDraft(const QString &prompt)
 {
-    submit(text.trimmed(), {});
+    setDraft(m_draft.trimmed().isEmpty() ? prompt : prompt + QLatin1Char('\n') + m_draft);
 }
 
-bool Chat::submit(const QString &text, std::function<void()> failed)
+void Chat::send(const QString &text)
+{
+    submit(text.trimmed(), false);
+}
+
+bool Chat::submit(const QString &text, bool fromDraft)
 {
     if (text.isEmpty() || !m_client->isOpen() || m_creating)
         return false;
     dismissNotice();
-    auto done = [this, failed](const std::optional<ApiError> &error) {
+    auto done = [this, text, fromDraft](const std::optional<ApiError> &error) {
+        if (fromDraft)
+            m_sending.removeOne(text);
         if (!error)
             return;
         fail(*error);
-        if (failed)
-            failed();
+        if (fromDraft)
+            returnToDraft(text);
     };
     auto prompt = [this, text, done](const QString &sessionID) {
         const ModelRef model = activeModelRef();

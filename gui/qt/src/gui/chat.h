@@ -212,9 +212,10 @@ private:
     void setCurrent(const QString &id);
     // Forgets the open chat and the steps of sub-agents, as a new connection does.
     void resetViews();
-    // Sends a prompt to the open chat, or to a new one; `failed` runs when it did not arrive.
-    // Returns false when nothing can be sent now.
-    bool submit(const QString &text, std::function<void()> failed);
+    // Sends a prompt to the open chat, or to a new one. Returns false when nothing can be sent now.
+    bool submit(const QString &text, bool fromDraft);
+    // Puts a prompt that did not arrive in front of what was typed since.
+    void returnToDraft(const QString &prompt);
     // Takes the prompt of the last undo out of the draft, and leaves what the user wrote.
     void takeOutUndone();
     bool isBusy(const QString &sessionID) const;
@@ -240,6 +241,8 @@ private:
     // The first prompt of a new chat waits for its session
     bool m_creating = false;
     QString m_draft;
+    // Drafts that are on their way to OpenCode
+    QStringList m_sending;
     // What the last undo put at the end of the draft, until the user changes it
     QString m_undone;
     QVariantMap m_notice;
