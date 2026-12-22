@@ -36,21 +36,18 @@ Rectangle {
                 pulse: true
             }
         }
-        Flickable {
+        ScrollArea {
             visible: block.item.expanded
             Layout.fillWidth: true
             Layout.leftMargin: 20
             Layout.preferredHeight: Math.min(280, thought.implicitHeight)
             Layout.bottomMargin: 4
             contentHeight: thought.implicitHeight
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height
             // a growing thought stays at its newest line
             onContentHeightChanged: if (block.item.running) contentY = Math.max(0, contentHeight - height)
             SelectableText {
                 id: thought
-                width: parent.width
+                width: parent.width - 10
                 text: block.item.text || "…"
                 color: Theme.text2
             }

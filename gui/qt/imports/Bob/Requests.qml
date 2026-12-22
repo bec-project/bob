@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob.Backend
 
@@ -20,17 +19,9 @@ Item {
         onActivated: Chat.replyPermission(permissions.itemAt(0).request.id, "once")
     }
 
-    Flickable {
+    ScrollArea {
         anchors.fill: parent
         contentHeight: column.implicitHeight
-        boundsBehavior: Flickable.StopAtBounds
-        interactive: contentHeight > height
-        clip: interactive
-        ScrollBar.vertical: ScrollBar {
-            // shows that there is more
-            policy: ScrollBar.AlwaysOn
-            visible: parent.interactive
-        }
 
         ColumnLayout {
             id: column

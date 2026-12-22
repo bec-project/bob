@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob.Backend
 
@@ -46,16 +45,14 @@ RequestCard {
         implicitHeight: Math.min(200, detail.implicitHeight + 16)
         radius: Theme.radiusSmall
         color: Theme.surface2
-        clip: true
-        Flickable {
+        ScrollArea {
             anchors.fill: parent
             anchors.margins: 8
+            anchors.rightMargin: 0
             contentHeight: detail.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height
             SelectableText {
                 id: detail
-                width: parent.width
+                width: parent.width - 10
                 text: card.request.detail
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                 font.family: Theme.mono

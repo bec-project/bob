@@ -169,16 +169,14 @@ Rectangle {
         implicitHeight: Math.min(320, preText.implicitHeight + 16)
         radius: Theme.radiusSmall
         color: Theme.surface2
-        clip: true
-        Flickable {
+        ScrollArea {
             anchors.fill: parent
             anchors.margins: 8
+            anchors.rightMargin: 0
             contentHeight: preText.implicitHeight
-            boundsBehavior: Flickable.StopAtBounds
-            interactive: contentHeight > height
             SelectableText {
                 id: preText
-                width: parent.width
+                width: parent.width - 10
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                 font.family: Theme.mono
                 font.pixelSize: 12

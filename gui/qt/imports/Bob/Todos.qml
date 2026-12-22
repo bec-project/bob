@@ -1,5 +1,4 @@
 import QtQuick
-import QtQuick.Controls.Basic
 import QtQuick.Layouts
 import Bob.Backend
 
@@ -46,24 +45,16 @@ Item {
                 }
             }
             // scrolls when the plan is longer than its place in the window
-            Flickable {
+            ScrollArea {
                 visible: todos.open
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.leftMargin: 22
                 Layout.preferredHeight: steps.implicitHeight
                 contentHeight: steps.implicitHeight
-                boundsBehavior: Flickable.StopAtBounds
-                interactive: contentHeight > height
-                clip: interactive
-                ScrollBar.vertical: ScrollBar {
-                    // shows that there is more
-                    policy: ScrollBar.AlwaysOn
-                    visible: parent.interactive
-                }
                 ColumnLayout {
                     id: steps
-                    width: parent.width
+                    width: parent.width - 10
                     spacing: 2
                     Repeater {
                         model: todos.list
