@@ -44,13 +44,13 @@ BaseButton {
         color: {
             const hover = control.hovered && control.enabled
             switch (control.variant) {
-            case "primary": return hover ? Qt.lighter(Theme.accent, 1.08) : Theme.accent
+            case "primary": return hover ? Qt.darker(Theme.accentFill, 1.08) : Theme.accentFill
             case "ghost": return hover ? Theme.surface2 : "transparent"
             default: return hover ? Theme.surface2 : Theme.surface
             }
         }
         border.width: control.variant === "ghost" ? 0 : 1
-        border.color: control.variant === "primary" ? Theme.accent
+        border.color: control.variant === "primary" ? Theme.accentFill
             : control.hovered && control.enabled ? Theme.borderStrong : Theme.border
         FocusRing {
             visible: control.visualFocus

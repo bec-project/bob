@@ -27,7 +27,7 @@ ApplicationWindow {
         button: Theme.surface
         buttonText: Theme.text
         brightText: "#ffffff"
-        highlight: Theme.accent
+        highlight: Theme.accentFill
         highlightedText: "#ffffff"
         placeholderText: Theme.text3
         toolTipBase: Theme.surface

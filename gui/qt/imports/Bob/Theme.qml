@@ -16,15 +16,17 @@ QtObject {
     readonly property color borderStrong: dark ? "#3b414c" : "#c7cdd6"
     readonly property color text: dark ? "#e7eaee" : "#1b1f24"
     readonly property color text2: dark ? "#b3bac5" : "#4b5563"
-    readonly property color text3: dark ? "#858e9c" : "#7a8494"
+    readonly property color text3: dark ? "#8b94a2" : "#5f6a7a"
     readonly property color accent: dark ? "#6a9cf5" : "#2f6fde"
+    // behind white text
+    readonly property color accentFill: "#2f6fde"
     readonly property color accentSoft: dark ? "#1d2b45" : "#e6eefc"
     readonly property color accentText: dark ? "#a9c5fa" : "#1d4fa8"
-    readonly property color ok: dark ? "#4cc584" : "#18864b"
+    readonly property color ok: dark ? "#4cc584" : "#157a43"
     readonly property color okSoft: dark ? "#173325" : "#e3f4ea"
-    readonly property color info: accent
+    readonly property color info: dark ? "#6a9cf5" : "#2863c9"
     readonly property color infoSoft: accentSoft
-    readonly property color warn: dark ? "#e3a64a" : "#b26b00"
+    readonly property color warn: dark ? "#e3a64a" : "#9c5e00"
     readonly property color warnSoft: dark ? "#3a2c15" : "#fbf0dc"
     readonly property color error: dark ? "#f0686c" : "#c62a2f"
     readonly property color errorSoft: dark ? "#3d1c1e" : "#fbe5e5"

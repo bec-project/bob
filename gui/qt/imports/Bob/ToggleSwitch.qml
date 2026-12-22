@@ -24,7 +24,7 @@ BaseButton {
             implicitWidth: 30
             implicitHeight: 18
             radius: 9
-            color: control.checked ? Theme.accent : Theme.borderStrong
+            color: control.checked ? Theme.accentFill : Theme.borderStrong
             Behavior on color { ColorAnimation { duration: 150 } }
             FocusRing {
                 visible: control.visualFocus

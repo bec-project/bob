@@ -131,7 +131,7 @@ Item {
                         width: Math.max(16, badge.implicitWidth + 8)
                         height: 16
                         radius: 8
-                        color: Theme.accent
+                        color: Theme.accentFill
                         Text {
                             id: badge
                             anchors.centerIn: parent

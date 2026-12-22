@@ -121,7 +121,7 @@ Item {
                 topRightRadius: 14
                 bottomLeftRadius: 14
                 bottomRightRadius: 4
-                color: Theme.accent
+                color: Theme.accentFill
                 TextEdit {
                     id: userText
                     x: 14
