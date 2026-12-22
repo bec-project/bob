@@ -34,6 +34,7 @@ public:
                     while (client->canReadLine()) {
                         hellos << client->readLine();
                         if (closeFirst && hellos.size() == 1) {
+                            client->write(refusal);
                             client->disconnectFromServer();
                             return;
                         }
@@ -55,8 +56,9 @@ public:
 
     QList<QByteArray> hellos;
     int ended = 0;
-    // Closes the first client's connection without an answer
+    // Closes the first client's connection, telling it `refusal` when there is one
     bool closeFirst = false;
+    QByteArray refusal;
 
 private:
     QLocalServer m_server;
@@ -283,6 +285,27 @@ private slots:
         QTRY_COMPARE(session.status().state, BobStatus::Joined);
         QCOMPARE(other.hellos.size(), 2);
         session.leave();
+
+        // or said that it was stopping
+        const QString stopping = m_dir.filePath(QStringLiteral("stopping.sock"));
+        FakeBroker last(stopping, up, m_config);
+        last.closeFirst = true;
+        last.refusal = "{\"error\":\"bob is shutting down; try again\",\"retry\":true}\n";
+        session.join(printingSocket(stopping), m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(last.hellos.size(), 2);
+        session.leave();
+    }
+
+    void doesNotAskAgainWhenBobCannotStart()
+    {
+        const QString socket = m_dir.filePath(QStringLiteral("refusing.sock"));
+        FakeBroker broker(socket, R"({"error":"sandbox.home: another bob uses it"})", m_config);
+        BobSession session;
+        session.join(printingSocket(socket), m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Idle);
+        QCOMPARE(session.status().error, QStringLiteral("sandbox.home: another bob uses it"));
+        QCOMPARE(broker.hellos.size(), 1);
     }
 
     void givesUpOnABrokerThatNeverAnswers()

@@ -301,7 +301,9 @@ void BobSession::handleReply(quint64 generation, const QByteArray &line)
     const QJsonObject reply = document.object();
     const QString error = reply.value(QStringLiteral("error")).toString();
     if (!error.isEmpty()) {
-        fail(generation, error);
+        // "retry": this bob was just stopping, and a new broker can start another
+        if (!reply.value(QStringLiteral("retry")).toBool() || !locateAgain(generation))
+            fail(generation, error);
         return;
     }
     const QJsonValue connection = reply.value(QStringLiteral("connection"));
