@@ -623,8 +623,10 @@ void Chat::onSessionDeleted(const QString &sessionID)
 
 void Chat::setCurrent(const QString &id)
 {
-    if (id != m_currentId)
+    if (id != m_currentId) {
         m_thread->reset();
+        m_recall = {};
+    }
     m_currentId = id;
     m_reopen = id;
     m_client->setFocus(id);
@@ -636,7 +638,6 @@ void Chat::setCurrent(const QString &id)
 void Chat::selectSession(const QString &id)
 {
     setCurrent(id);
-    m_recall = {};
     dismissNotice();
     if (!id.isEmpty() && !m_client->data().messages.contains(id))
         m_client->loadMessages(id);

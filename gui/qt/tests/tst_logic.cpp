@@ -309,6 +309,15 @@ void TestLogic::stepsThroughEarlierPrompts()
 
     QVERIFY(!ChatLogic::recallStep({}, {}, "", true));
     QVERIFY(!ChatLogic::recallStep(history, {}, "", false));
+
+    // the chat has fewer prompts than at the last step
+    const auto shorter = ChatLogic::recallStep({"first"}, {2, "my draft"}, "third", true);
+    QCOMPARE(shorter->text, QStringLiteral("first"));
+    QCOMPARE(shorter->recall.index, 0);
+    QCOMPARE(shorter->recall.draft, QStringLiteral("my draft"));
+    QCOMPARE(ChatLogic::recallStep({"first"}, {2, "my draft"}, "third", false)->text, QStringLiteral("my draft"));
+    QVERIFY(!ChatLogic::recallStep({}, {2, "my draft"}, "third", true));
+    QCOMPARE(ChatLogic::recallStep({}, {2, "my draft"}, "third", false)->text, QStringLiteral("my draft"));
 }
 
 // ---------- export ----------

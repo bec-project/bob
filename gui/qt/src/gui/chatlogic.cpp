@@ -150,22 +150,24 @@ QStringList promptHistory(const QList<MessageEntry> &entries, const QStringList 
 std::optional<RecallStep> recallStep(const QStringList &history, const Recall &recall, const QString &current,
                                      bool up)
 {
+    // an undo in another window can have taken prompts away since the last step
+    const int at = qMin(recall.index, int(history.size()));
     if (up) {
-        if (recall.index < 0) {
+        if (at < 0) {
             if (history.isEmpty())
                 return std::nullopt;
-            const int index = int(history.size()) - 1;
-            return RecallStep{{index, current}, history[index]};
+            const int newest = int(history.size()) - 1;
+            return RecallStep{{newest, current}, history[newest]};
         }
-        if (recall.index == 0)
+        if (at == 0)
             return std::nullopt;
-        return RecallStep{{recall.index - 1, recall.draft}, history[recall.index - 1]};
+        return RecallStep{{at - 1, recall.draft}, history[at - 1]};
     }
-    if (recall.index < 0)
+    if (at < 0)
         return std::nullopt;
-    if (recall.index >= history.size() - 1)
+    if (at >= history.size() - 1)
         return RecallStep{{}, recall.draft};
-    return RecallStep{{recall.index + 1, recall.draft}, history[recall.index + 1]};
+    return RecallStep{{at + 1, recall.draft}, history[at + 1]};
 }
 
 QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entries, bool thinking,
