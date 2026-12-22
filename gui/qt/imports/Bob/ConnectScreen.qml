@@ -11,17 +11,21 @@ Item {
     // the fields start from how the app starts bob; empty ones use the defaults shown as placeholders
     property string saveError
     property bool manual: false
+    // what is typed to connect by hand
+    property alias connectionText: connectionField.text
+    property alias password: passwordField.text
     readonly property bool ready: (configField.text.trim() !== "" || Bob.defaultConfig !== "")
         && (binaryField.text.trim() !== "" || Bob.defaultBinary !== "")
-    readonly property var connection: Desktop.parseConnection(connectionField.text, passwordField.text)
-    readonly property bool looksLikeUrl: /^https?:\/\//i.test(connectionField.text.trim())
-    readonly property bool manualReady: connection.url !== undefined && (!looksLikeUrl || passwordField.text.length > 0)
+    readonly property var connection: Desktop.parseConnection(connectionText, password)
+    readonly property bool looksLikeUrl: /^https?:\/\//i.test(connectionText.trim())
+    readonly property bool manualReady: connection.url !== undefined && (!looksLikeUrl || password.length > 0)
 
     function save(autoJoin) {
         saveError = Bob.saveSettings(configField.text, binaryField.text, autoJoin)
         return saveError === ""
     }
 
+    Component.onCompleted: manual = connectionText !== ""
 
     Flickable {
         id: scroll

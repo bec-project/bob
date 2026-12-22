@@ -23,6 +23,17 @@ ApplicationWindow {
             reveal(activeFocusItem)
     }
 
+    // What was typed to connect by hand outlives the connect screen until it worked.
+    property string typedConnection
+    property string typedPassword
+    Connections {
+        target: Chat
+        function onPhaseChanged() {
+            if (Chat.phase === "ready")
+                window.typedConnection = window.typedPassword = ""
+        }
+    }
+
     // Scrolls every area around a control until the control is in view.
     function reveal(control) {
         for (let area = control.parent; area; area = area.parent) {
@@ -90,7 +101,12 @@ ApplicationWindow {
     }
     Component {
         id: connect
-        ConnectScreen {}
+        ConnectScreen {
+            connectionText: window.typedConnection
+            password: window.typedPassword
+            onConnectionTextChanged: window.typedConnection = connectionText
+            onPasswordChanged: window.typedPassword = password
+        }
     }
     Component {
         id: joining
