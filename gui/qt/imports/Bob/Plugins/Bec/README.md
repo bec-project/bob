@@ -34,18 +34,19 @@ only, and Settings → Plugins has a switch for it ("BEC · bec_mcp").
   `"permission": {"*bec_run_scan": "ask"}`; the rules bob starts it with let every tool of the MCP
   servers run without asking. For `bec_run_scan` the card shows the call as you would type it,
   `scans.line_scan(dev.samx, -1, 1, relative=True, steps=10)`, keyword arguments in alphabetical
-  order; *Allow once* runs exactly that. A request that is not a plain scan call, for example one
-  with an argument the card does not know, shows as it was sent instead. The card cannot edit the
-  call: a write from the app next to the agent's own could run a scan twice, so changed scans wait
-  for approvals that the MCP server itself enforces.
+  order; *Allow once* runs exactly that, *Always allow* lets every later scan run without asking.
+  A request that is not a plain scan call, for example one with an argument the card does not know,
+  shows as it was sent instead. The card cannot edit the call: a write from the app next to the
+  agent's own could run a scan twice, so changed scans wait for approvals that the MCP server itself
+  enforces.
 
 To try scans and queue controls without a beamline, run
 [`fake_bec_dev_mcp.py`](fake_bec_dev_mcp.py) and add it to bob.toml as a second server with
 `plugin = "bec"`: it answers `bec_run_scan` and `bec_queue_control` like a DEV-mode server, keeps
 a queue of the scans it was given, and only prints what it was asked.
 
-A server started with `--token-file` needs its token in the instance's settings (kept for the
-window's lifetime only).
+A server started with `--token-file` needs its token in the instance's settings. The app never
+stores it: a new connection to bob asks for it again.
 
 | File | What it holds |
 | --- | --- |

@@ -2,7 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import Bob
 
-// Log records (bec_log_range), with their tracebacks; *Show code* where the server can show it.
+// Log records (bec_log_range), with their tracebacks. *Show code* shows the code in a panel whose
+// server runs in code mode, and asks for it in the chat.
 ColumnLayout {
     id: view
 

@@ -10,7 +10,7 @@ ColumnLayout {
 
     Text {
         Layout.fillWidth: true
-        text: qsTr("Bearer token, if the server needs one (kept for this window only)")
+        text: qsTr("Bearer token, if the server needs one (kept until this window leaves bob)")
         color: Theme.text3
         font.pixelSize: 12
         wrapMode: Text.Wrap
