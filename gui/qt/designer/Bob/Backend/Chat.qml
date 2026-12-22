@@ -74,6 +74,7 @@ QtObject {
     ]
 
     signal composeRequested()
+    signal rowToggled()
 
     function connectTo(connection) {}
     function joinBob() {}

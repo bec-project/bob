@@ -183,6 +183,8 @@ signals:
     void draftChanged();
     // The draft holds something for the user to go on with: focus the composer.
     void composeRequested();
+    // The user opened or closed a row: the chat stays where it is.
+    void rowToggled();
 
 private:
     enum Dirty {

@@ -2,16 +2,26 @@ import QtQuick
 import QtQuick.Controls.Basic
 import Bob.Backend
 
-// The open chat. It follows the newest message while the answer grows, until the user scrolls up;
-// scrolling back down to the end, or "Latest", follows it again.
+// The open chat. It follows the newest message while the answer grows, until the user scrolls up or
+// opens a row; back at the end, or with "Latest", it follows again.
 Item {
     id: thread
 
     property bool following: true
 
     function follow() {
-        if (following && !list.scrolling)
+        if (list.scrolling)
+            return
+        if (list.toEnd < 1)
+            following = true
+        if (following)
             list.positionViewAtEnd()
+    }
+    Connections {
+        target: Chat
+        function onRowToggled() {
+            thread.following = false
+        }
     }
 
     // almost a view up or down, so a line or two stays for the eye
@@ -20,9 +30,9 @@ Item {
     }
     function moveBy(distance) {
         const top = list.originY - list.topMargin
-        const end = list.contentY + list.toEnd()
+        const end = list.contentY + list.toEnd
         following = false
-        list.scrolledFrom = list.toEnd()
+        list.scrolledFrom = list.toEnd
         list.contentY = Math.max(top, Math.min(end, list.contentY + distance))
         Qt.callLater(list.scrolled)
     }
@@ -48,15 +58,12 @@ Item {
         // the user moves the chat: with the wheel, a touchpad, by dragging it or its scroll bar
         readonly property bool scrolling: moving || bar.pressed
         property real scrolledFrom: 0
-
-        function toEnd() {
-            return originY + contentHeight - height - contentY
-        }
+        readonly property real toEnd: originY + contentHeight - height - contentY
 
         function scrolled() {
             if (scrolling)
                 return
-            const left = toEnd()
+            const left = toEnd
             thread.following = left < 1 || (left < scrolledFrom && left < 80)
             thread.follow()
         }
@@ -99,7 +106,7 @@ Item {
         onCountChanged: Qt.callLater(thread.follow)
         onScrollingChanged: {
             if (scrolling)
-                scrolledFrom = toEnd()
+                scrolledFrom = toEnd
             else
                 Qt.callLater(scrolled)
         }

@@ -873,6 +873,7 @@ void Chat::setExpanded(const QString &key, bool expanded)
 {
     m_expanded.insert(key, expanded);
     touch(Thread | Children);
+    emit rowToggled();
 }
 
 void Chat::loadAgain(const QString &sessionID)
