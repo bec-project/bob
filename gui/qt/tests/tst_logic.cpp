@@ -15,6 +15,8 @@
 #include <QTemporaryDir>
 #include <QTest>
 
+#include <functional>
+
 namespace {
 
 QJsonObject json(const char *text)
@@ -424,6 +426,55 @@ void TestLogic::buildsTheThreadsRows()
     model.update(input);
     QCOMPARE(keys(model).first(), QStringLiteral("undo"));
     QVERIFY(model.rows()[1].item["undone"].toBool());
+}
+
+void TestLogic::keepsTheThreadsRowsRightAsTheChatChanges()
+{
+    auto tool = [](const QString &id, const QString &call, const QString &status) {
+        return QJsonObject{{"id", id}, {"type", "tool"}, {"tool", "bash"}, {"callID", call},
+                           {"state", QJsonObject{{"status", status}, {"input", QJsonObject{{"command", "ls"}}}, {"output", "a"}}}};
+    };
+    auto text = [](const QString &id, const QString &words) {
+        return QJsonObject{{"id", id}, {"type", "text"}, {"text", words}};
+    };
+    QList<MessageEntry> entries = {user("msg_1", 1000, "One"), assistant("msg_2", "msg_1", 1100, 1200),
+                                   user("msg_3", 2000, "Two"), assistant("msg_4", "msg_3", 2100, 2200)};
+    entries[1].parts = {tool("prt_1", "c1", "completed"), text("prt_2", "First answer")};
+    entries[3].parts = {tool("prt_3", "c2", "running"), text("prt_4", "Second answer")};
+    QHash<QString, bool> expanded;
+    ThreadModel model(false);
+    ThreadModel::Input input;
+    input.entries = &entries;
+    input.expanded = &expanded;
+
+    // after every change the thread is the one a new view of the chat would show
+    const QList<std::pair<const char *, std::function<void()>>> changes = {
+        {"first shown", [] {}},
+        {"a new prompt runs", [&] { entries << user("msg_5", 3000, "Three"); input.busy = true; }},
+        {"its answer begins", [&] { entries << assistant("msg_6", "msg_5", 3100); entries[5].parts << text("prt_5", "Th"); }},
+        {"it streams", [&] { entries[5].parts[0].insert("text", "Third answer"); }},
+        {"an earlier step changes", [&] { entries[1].parts[1].insert("text", "First answer, *edited*"); }},
+        {"an earlier call opens", [&] { expanded.insert("prt_1", true); }},
+        {"an earlier call asks", [&] { input.permissions << json(R"({"id":"per_1","tool":{"callID":"c2"}})"); }},
+        {"it is answered", [&] { input.permissions.clear(); }},
+        {"an earlier message goes", [&] { entries.removeAt(3); }},
+        {"the answer ends", [&] { entries.last().info.insert("time", json(R"({"created":3100,"completed":3200})")); input.busy = false; }},
+        {"undone from the second prompt", [&] { input.revertID = "msg_3"; }},
+        {"brought back", [&] { input.revertID.clear(); }},
+        {"the last turn goes", [&] { entries.remove(3, 2); }},
+        {"another chat", [&] { entries = {user("msg_7", 1, "Hello"), assistant("msg_8", "msg_7", 2, 3)}; }},
+    };
+    for (const auto &[what, change] : changes) {
+        change();
+        model.update(input);
+        ThreadModel fresh(false);
+        fresh.update(input);
+        QCOMPARE(keys(model), keys(fresh));
+        for (int i = 0; i < model.rowCount(); ++i) {
+            QVERIFY2(model.rows()[i].kind == fresh.rows()[i].kind && model.rows()[i].item == fresh.rows()[i].item,
+                     qPrintable(QStringLiteral("%1: row %2").arg(QLatin1String(what), model.rows()[i].key)));
+        }
+    }
 }
 
 void TestLogic::showsAnEmptyChatAndASubAgentsSteps()

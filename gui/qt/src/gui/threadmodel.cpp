@@ -1,7 +1,6 @@
 #include "threadmodel.h"
 
 #include "chatlogic.h"
-#include "turns.h"
 
 #include <QDateTime>
 
@@ -94,6 +93,7 @@ void ThreadModel::reset()
 {
     beginResetModel();
     m_rows.clear();
+    m_turns.clear();
     m_toolText.clear();
     endResetModel();
     emit countChanged();
@@ -167,78 +167,37 @@ QList<ThreadModel::Row> ThreadModel::build(const Input &input)
         return rows;
     }
 
+    QHash<QString, TurnRows> known;
+    known.swap(m_turns);
+    const QHash<QString, bool> expanded = input.expanded ? *input.expanded : QHash<QString, bool>();
+    if (m_permissions != input.permissions || m_expanded != expanded) {
+        known.clear();
+        m_permissions = input.permissions;
+        m_expanded = expanded;
+    }
     const QList<Turn> turns = groupTurns(entries);
-    const double now = double(QDateTime::currentMSecsSinceEpoch());
     const QString &revertID = input.revertID;
     for (int t = 0; t < turns.size(); ++t) {
         const Turn &turn = turns[t];
         const bool undone = !revertID.isEmpty() && turn.id >= revertID;
         if (undone && (t == 0 || turns[t - 1].id < revertID))
             rows << row(QStringLiteral("undo"), QStringLiteral("undo"));
-        const bool live = input.busy && t == turns.size() - 1;
-        if (turn.user >= 0) {
-            const QString text = userText(entries[turn.user]);
-            if (!text.isEmpty()) {
-                rows << row(QStringLiteral("u:") + turn.id, QStringLiteral("user"), {{QStringLiteral("text"), text}},
-                            undone);
-            }
-        }
-        for (int s = 0; s < turn.steps.size(); ++s)
-            addStep(rows, input, entries[turn.steps[s]], live && s == turn.steps.size() - 1, undone);
-
-        const MessageEntry *last = turn.steps.isEmpty() ? nullptr : &entries[turn.steps.last()];
-        bool stillWorking = false;
-        if (live && last) {
-            bool shows = false;
-            for (const QJsonObject &part : last->parts) {
-                const QString type = str(part, "type");
-                shows = shows || type == QStringLiteral("text") || type == QStringLiteral("reasoning")
-                    || type == QStringLiteral("tool");
-            }
-            stillWorking = num(obj(last->info, "time"), "completed") > 0 || !shows;
-        }
-        if ((live && turn.steps.isEmpty()) || stillWorking)
-            rows << row(QStringLiteral("w:") + turn.id, QStringLiteral("working"), {}, undone);
-
-        if (!turn.steps.isEmpty() || live) {
-            const TurnStats stats = turnStats(entries, turn, now);
-            static const QRegularExpression noThinking(QStringLiteral("no[-_ ]?think"),
-                                                       QRegularExpression::CaseInsensitiveOption);
-            const bool thinkingOff = !stats.variant.isEmpty() && noThinking.match(stats.variant).hasMatch();
-            QString model = stats.modelID;
-            if (!model.isEmpty()) {
-                if (thinkingOff)
-                    model += QStringLiteral(" · no thinking");
-                else if (!stats.variant.isEmpty() && stats.variant != QStringLiteral("default"))
-                    model += QStringLiteral(" · ") + stats.variant;
-            }
-            QVariantMap footer{
-                {QStringLiteral("model"), model},
-                {QStringLiteral("modelTitle"),
-                 QStringLiteral("%1/%2%3").arg(stats.providerID, stats.modelID,
-                                                stats.variant.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(stats.variant))},
-                {QStringLiteral("start"), stats.startMs},
-                // a turn shown after it stopped keeps the time it had then
-                {QStringLiteral("end"), stats.running && !live ? stats.startMs + stats.elapsedMs : stats.endMs},
-                {QStringLiteral("live"), live},
-                {QStringLiteral("tokens"), stats.tokens.input + stats.tokens.output > 0
-                                               ? QStringLiteral("%1 in · %2 out").arg(formatTokens(stats.tokens.input), formatTokens(stats.tokens.output))
-                                               : QString()},
-                {QStringLiteral("tokensTitle"),
-                 QStringLiteral("Input %1 · output %2 · reasoning %3 · cache read %4 · cache write %5")
-                     .arg(stats.tokens.input).arg(stats.tokens.output).arg(stats.tokens.reasoning)
-                     .arg(stats.tokens.cacheRead).arg(stats.tokens.cacheWrite)},
-                {QStringLiteral("reasoning"), stats.tokens.reasoning > 0 ? formatTokens(stats.tokens.reasoning) : QString()},
-                {QStringLiteral("toolCalls"), stats.toolCalls},
-                {QStringLiteral("steps"), int(turn.steps.size())},
-                {QStringLiteral("cost"), stats.cost > 0 ? formatCost(stats.cost) : QString()},
-                {QStringLiteral("answer"), answerText(entries, turn)},
-                {QStringLiteral("nextID"), t + 1 < turns.size() ? turns[t + 1].id : QString()},
-                {QStringLiteral("userID"), turn.user >= 0 ? turn.id : QString()},
-                {QStringLiteral("busy"), input.busy},
-            };
-            rows << row(QStringLiteral("f:") + turn.id, QStringLiteral("footer"), footer, undone);
-        }
+        TurnRows next;
+        if (turn.user >= 0)
+            next.messages << entries[turn.user];
+        for (int step : turn.steps)
+            next.messages << entries[step];
+        next.nextID = t + 1 < turns.size() ? turns[t + 1].id : QString();
+        next.busy = input.busy;
+        next.live = input.busy && t == turns.size() - 1;
+        next.undone = undone;
+        const TurnRows before = known.take(turn.id);
+        if (before.sameSource(next))
+            next.rows = before.rows;
+        else
+            addTurn(next.rows, input, turn, next);
+        rows << next.rows;
+        m_turns.insert(turn.id, next);
     }
 
     if (input.status.value(QStringLiteral("type")).toString() == QStringLiteral("retry")) {
@@ -256,6 +215,73 @@ QList<ThreadModel::Row> ThreadModel::build(const Input &input)
     if (turns.isEmpty() && !input.busy && rows.isEmpty())
         rows << row(QStringLiteral("empty"), QStringLiteral("empty"));
     return rows;
+}
+
+void ThreadModel::addTurn(QList<Row> &rows, const Input &input, const Turn &turn, const TurnRows &source)
+{
+    const QList<MessageEntry> &entries = *input.entries;
+    const bool live = source.live;
+    const bool undone = source.undone;
+    if (turn.user >= 0) {
+        const QString text = userText(entries[turn.user]);
+        if (!text.isEmpty()) {
+            rows << row(QStringLiteral("u:") + turn.id, QStringLiteral("user"), {{QStringLiteral("text"), text}},
+                        undone);
+        }
+    }
+    for (int s = 0; s < turn.steps.size(); ++s)
+        addStep(rows, input, entries[turn.steps[s]], live && s == turn.steps.size() - 1, undone);
+
+    const MessageEntry *last = turn.steps.isEmpty() ? nullptr : &entries[turn.steps.last()];
+    bool stillWorking = false;
+    if (live && last) {
+        bool shows = false;
+        for (const QJsonObject &part : last->parts) {
+            const QString type = str(part, "type");
+            shows = shows || type == QStringLiteral("text") || type == QStringLiteral("reasoning")
+                || type == QStringLiteral("tool");
+        }
+        stillWorking = num(obj(last->info, "time"), "completed") > 0 || !shows;
+    }
+    if ((live && turn.steps.isEmpty()) || stillWorking)
+        rows << row(QStringLiteral("w:") + turn.id, QStringLiteral("working"), {}, undone);
+
+    if (!turn.steps.isEmpty() || live) {
+        const TurnStats stats = turnStats(entries, turn, double(QDateTime::currentMSecsSinceEpoch()));
+        QString model = stats.modelID;
+        if (!model.isEmpty()) {
+            if (ChatLogic::isNoThinking(stats.variant))
+                model += QStringLiteral(" · no thinking");
+            else if (!stats.variant.isEmpty() && stats.variant != QStringLiteral("default"))
+                model += QStringLiteral(" · ") + stats.variant;
+        }
+        QVariantMap footer{
+            {QStringLiteral("model"), model},
+            {QStringLiteral("modelTitle"),
+             QStringLiteral("%1/%2%3").arg(stats.providerID, stats.modelID,
+                                            stats.variant.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(stats.variant))},
+            {QStringLiteral("start"), stats.startMs},
+            // a turn shown after it stopped keeps the time it had then
+            {QStringLiteral("end"), stats.running && !live ? stats.startMs + stats.elapsedMs : stats.endMs},
+            {QStringLiteral("live"), live},
+            {QStringLiteral("tokens"), stats.tokens.input + stats.tokens.output > 0
+                                           ? QStringLiteral("%1 in · %2 out").arg(formatTokens(stats.tokens.input), formatTokens(stats.tokens.output))
+                                           : QString()},
+            {QStringLiteral("tokensTitle"),
+             QStringLiteral("Input %1 · output %2 · reasoning %3 · cache read %4 · cache write %5")
+                 .arg(stats.tokens.input).arg(stats.tokens.output).arg(stats.tokens.reasoning)
+                 .arg(stats.tokens.cacheRead).arg(stats.tokens.cacheWrite)},
+            {QStringLiteral("reasoning"), stats.tokens.reasoning > 0 ? formatTokens(stats.tokens.reasoning) : QString()},
+            {QStringLiteral("toolCalls"), stats.toolCalls},
+            {QStringLiteral("steps"), int(turn.steps.size())},
+            {QStringLiteral("cost"), stats.cost > 0 ? formatCost(stats.cost) : QString()},
+            {QStringLiteral("answer"), answerText(entries, turn)},
+            {QStringLiteral("nextID"), source.nextID},
+            {QStringLiteral("userID"), turn.user >= 0 ? turn.id : QString()},
+            {QStringLiteral("busy"), input.busy},
+        };
+        rows << row(QStringLiteral("f:") + turn.id, QStringLiteral("footer"), footer, undone);
+    }
 }
 
 void ThreadModel::addStep(QList<Row> &rows, const Input &input, const MessageEntry &step, bool live, bool undone)

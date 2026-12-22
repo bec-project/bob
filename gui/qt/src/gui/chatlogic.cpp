@@ -9,6 +9,7 @@
 #include <QLocale>
 #include <QRegularExpression>
 
+#include <algorithm>
 #include <cmath>
 
 namespace ChatLogic {
@@ -337,14 +338,17 @@ QString childSessionID(const QJsonObject &toolPart)
     return own.isString() ? own.toString() : QString();
 }
 
-QString noThinkingVariant(const QJsonObject &model)
+bool isNoThinking(const QString &variant)
 {
     static const QRegularExpression pattern(QStringLiteral("no[-_ ]?think"), QRegularExpression::CaseInsensitiveOption);
-    for (const QString &name : model.value(QStringLiteral("variants")).toObject().keys()) {
-        if (pattern.match(name).hasMatch())
-            return name;
-    }
-    return {};
+    return pattern.match(variant).hasMatch();
+}
+
+QString noThinkingVariant(const QJsonObject &model)
+{
+    const QStringList variants = model.value(QStringLiteral("variants")).toObject().keys();
+    const auto found = std::find_if(variants.begin(), variants.end(), isNoThinking);
+    return found == variants.end() ? QString() : *found;
 }
 
 QString relativeTime(double ms, double now)

@@ -70,6 +70,8 @@ QString humanizeTool(const QString &tool);
 // The sub-agent session a task tool call started, if OpenCode reported it.
 QString childSessionID(const QJsonObject &toolPart);
 
+// Whether a model's variant switches thinking off, by its name.
+bool isNoThinking(const QString &variant);
 // The variant that switches thinking off, when the model's configuration defines one.
 QString noThinkingVariant(const QJsonObject &model);
 

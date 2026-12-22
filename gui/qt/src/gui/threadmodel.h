@@ -1,6 +1,7 @@
 #pragma once
 
 #include "sessiondata.h"
+#include "turns.h"
 
 #include <QAbstractListModel>
 #include <QQmlEngine>
@@ -63,7 +64,26 @@ signals:
     void countChanged();
 
 private:
+    // A turn's rows and what they were made from: while an answer streams in, only its own turn is
+    // made anew.
+    struct TurnRows
+    {
+        QList<MessageEntry> messages;
+        QString nextID;
+        bool busy = false;
+        bool live = false;
+        bool undone = false;
+        QList<Row> rows;
+
+        bool sameSource(const TurnRows &other) const
+        {
+            return messages == other.messages && nextID == other.nextID && busy == other.busy && live == other.live
+                && undone == other.undone;
+        }
+    };
+
     QList<Row> build(const Input &input);
+    void addTurn(QList<Row> &rows, const Input &input, const Turn &turn, const TurnRows &source);
     void addStep(QList<Row> &rows, const Input &input, const MessageEntry &step, bool live, bool undone);
     void addPart(QList<Row> &rows, const Input &input, const QJsonObject &part, bool live, bool undone);
 
@@ -76,6 +96,10 @@ private:
 
     bool m_steps;
     QList<Row> m_rows;
+    // By the turn's id, for these permissions and rows the user opened or closed
+    QHash<QString, TurnRows> m_turns;
+    QList<QJsonObject> m_permissions;
+    QHash<QString, bool> m_expanded;
     // Tool inputs and outputs made readable, by part id, while their state stays the same
     QHash<QString, ToolText> m_toolText;
 };

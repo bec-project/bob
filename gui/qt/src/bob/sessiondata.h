@@ -14,6 +14,8 @@ struct MessageEntry
 
     QString id() const { return info.value(QStringLiteral("id")).toString(); }
     QString role() const { return info.value(QStringLiteral("role")).toString(); }
+
+    bool operator==(const MessageEntry &other) const { return info == other.info && parts == other.parts; }
 };
 
 // The workspace changes one prompt led to (OpenCode diffs the snapshots around it).

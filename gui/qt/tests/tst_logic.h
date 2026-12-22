@@ -28,6 +28,7 @@ private slots:
     void describesPermissionRequests();
     void makesToolTextReadable();
     void buildsTheThreadsRows();
+    void keepsTheThreadsRowsRightAsTheChatChanges();
     void opensACompactionSummaryOntoAllItsParts();
     void showsAnEmptyChatAndASubAgentsSteps();
     void keepsTheChatListsRowsWhenTheOrderChanges();
