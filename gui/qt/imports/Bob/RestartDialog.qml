@@ -34,6 +34,7 @@ Dialog {
     }
     header: Text {
         text: qsTr("Restart bob with %1?").arg(dialog.file)
+        textFormat: Text.PlainText
         padding: 18
         bottomPadding: 0
         color: Theme.text
@@ -55,6 +56,7 @@ Dialog {
             Text {
                 Layout.fillWidth: true
                 text: Bob.status.runningConfig ?? ""
+                textFormat: Text.PlainText
                 color: Theme.text
                 font.pixelSize: 13
                 wrapMode: Text.WrapAnywhere
@@ -67,6 +69,7 @@ Dialog {
             Text {
                 Layout.fillWidth: true
                 text: Bob.status.config ?? ""
+                textFormat: Text.PlainText
                 color: Theme.text
                 font.pixelSize: 13
                 wrapMode: Text.WrapAnywhere
@@ -80,6 +83,7 @@ Dialog {
                                            : qsTr("%1 other apps use it too: they lose bob, and an answer in progress is cut off.").arg(dialog.others))
                     : qsTr("No other app used it when this one joined."))
                 + " " + qsTr("Chats stay in bob's home folder.")
+            textFormat: Text.PlainText
             color: Theme.text2
             font.pixelSize: 13
             wrapMode: Text.Wrap
