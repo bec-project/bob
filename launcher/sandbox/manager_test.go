@@ -52,6 +52,9 @@ exit 3
 	if err := os.WriteFile(srt, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(root, "srt", "package.json"), []byte(`{"version":"`+pinnedSRTVersion+`"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	architecture := "x64"
 	if runtime.GOARCH == "arm64" {
 		architecture = "arm64"
@@ -129,6 +132,21 @@ func TestStartReportsASandboxThatExitsAndCleansUp(t *testing.T) {
 	}
 	if _, err := os.Stat(options.Home); err != nil {
 		t.Fatalf("bob's home folder was not created: %v", err)
+	}
+}
+
+func TestStartRefusesAnotherSandboxRuntime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	if err := os.WriteFile(filepath.Join(root, "srt", "package.json"), []byte(`{"version":"0.0.82"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "is not the release bob's sandbox was checked with") {
+		t.Fatalf("Start = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "args")); err == nil {
+		t.Fatal("ran a sandbox-runtime bob's settings were not checked with")
 	}
 }
 

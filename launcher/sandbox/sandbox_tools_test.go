@@ -65,6 +65,40 @@ func TestOpenCodeVersionMatchesTheTestedPolicy(t *testing.T) {
 	}
 }
 
+func TestSRTVersionMatchesTheCheckedSettings(t *testing.T) {
+	for manifest, want := range map[string]string{
+		`{"version":"` + pinnedSRTVersion + `"}`: "",
+		`{"version":"0.0.80"}`:                   `sandbox-runtime "0.0.80" at `,
+		`{"version":"0.0.82"}`:                   "install @anthropic-ai/sandbox-runtime@" + pinnedSRTVersion,
+		`{}`:                                     `sandbox-runtime "" at `,
+		`not JSON`:                               "check sandbox-runtime's version",
+		"":                                       "package.json",
+	} {
+		root := t.TempDir()
+		cli := filepath.Join(root, "sandbox-runtime", "dist", "cli.js")
+		if err := os.MkdirAll(filepath.Dir(cli), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cli, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if manifest != "" {
+			if err := os.WriteFile(filepath.Join(root, "sandbox-runtime", "package.json"), []byte(manifest), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		link := filepath.Join(root, "srt") // As npm's node_modules/.bin/srt.
+		if err := os.Symlink(cli, link); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{cli, link} {
+			if err := validateSRTVersion(path); (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+				t.Errorf("%s with the manifest %q: %v", path, manifest, err)
+			}
+		}
+	}
+}
+
 func TestHostRuntimeCannotComeFromWritableAgentStorage(t *testing.T) {
 	root := t.TempDir()
 	home := filepath.Join(root, "home")

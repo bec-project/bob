@@ -3,7 +3,7 @@
 # and Node.js 22.12+): little of the host readable, with private application data,
 # and no network but the provider and MCP hosts in this file, through sandbox-runtime's proxies.
 # Relative paths in this section count from this file's folder; ~/ is your home directory.
-# sandbox-runtime's dist/cli.js. Default: the copy installed with bob-manager
+# sandbox-runtime 0.0.81's dist/cli.js. Default: the copy installed with bob-manager
 # (../lib/sandbox-runtime beside it, as the RPM has it).
 # runtime = "/path/to/node_modules/@anthropic-ai/sandbox-runtime/dist/cli.js"
 # The OpenCode executable, which must be release 1.18.35, the one the sandbox policy is tested

@@ -250,6 +250,9 @@ func findSandboxTools(ctx context.Context, options resolvedOptions, helper strin
 	if _, err := os.Stat(tools.srt); err != nil {
 		return tools, fmt.Errorf("find sandbox-runtime (sandbox.runtime): %w", err)
 	}
+	if err := validateSRTVersion(tools.srt); err != nil {
+		return tools, err
+	}
 	tools.bwrap = options.binary
 	if err := findPlatformTools(&tools); err != nil {
 		return tools, err

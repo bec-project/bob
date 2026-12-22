@@ -70,6 +70,9 @@ while :; do /usr/bin/sleep 0.1; done
 	if err := os.WriteFile(srt, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(directory, "srt", "package.json"), []byte(`{"version":"0.0.81"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	architecture, machine := "x64", uint16(62)
 	if runtime.GOARCH == "arm64" {
 		architecture, machine = "arm64", 183

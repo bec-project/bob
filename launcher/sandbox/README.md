@@ -181,12 +181,14 @@ srt needs:
 - Node.js 22.12 or later on bob-manager's PATH, which srt runs on (RHEL 9 AppStream module
   stream `nodejs:22`: `dnf module enable nodejs:22`);
 - `socat` (RHEL 9 AppStream) for srt's proxy bridges, and `bash`;
-- srt itself and `rg` (ripgrep), which srt scans the working directory with. The desktop app's
-  RPM installs both beside bob-manager (`lib/sandbox-runtime`, `libexec/rg`); elsewhere set
-  `sandbox.runtime` to srt's `dist/cli.js` and put `rg` on the PATH;
+- srt 0.0.81 (`npm install @anthropic-ai/sandbox-runtime@0.0.81`) and `rg` (ripgrep), which srt
+  scans the working directory with. The desktop app's RPM installs both beside bob-manager
+  (`lib/sandbox-runtime`, `libexec/rg`); elsewhere set `sandbox.runtime` to srt's `dist/cli.js`
+  and put `rg` on the PATH;
 - OpenCode 1.18.35, a glibc build. The RPM installs it beside bob-manager. Bob checks the selected
-  OpenCode release and Node.js version before executing the runtime; upgrading OpenCode requires
-  validating its configuration-discovery protections again.
+  OpenCode and srt releases and the Node.js version before executing the runtime. Upgrading
+  OpenCode requires validating its configuration-discovery protections again; upgrading srt
+  requires reviewing whether bob's settings still isolate as much, with the real sandbox tests.
 - srt's executable `vendor/seccomp/<architecture>/apply-seccomp`, matching the machine. Bob
   requires this helper explicitly and never accepts srt's missing-helper fallback.
 
