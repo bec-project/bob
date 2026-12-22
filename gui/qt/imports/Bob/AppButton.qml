@@ -63,16 +63,8 @@ Button {
         border.width: control.variant === "ghost" ? 0 : 1
         border.color: control.variant === "primary" ? Theme.accent
             : control.hovered && control.enabled ? Theme.borderStrong : Theme.border
-        // the keyboard focus
-        Rectangle {
+        FocusRing {
             visible: control.visualFocus
-            anchors.fill: parent
-            anchors.margins: -3
-            radius: parent.radius + 3
-            color: "transparent"
-            border.width: 2
-            border.color: Theme.accent
-            opacity: 0.6
         }
     }
 }

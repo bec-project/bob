@@ -15,6 +15,7 @@ CopyButton 1.0 CopyButton.qml
 Disclosure 1.0 Disclosure.qml
 Dot 1.0 Dot.qml
 EmptyChat 1.0 EmptyChat.qml
+FocusRing 1.0 FocusRing.qml
 Header 1.0 Header.qml
 Icon 1.0 Icon.qml
 IconButton 1.0 IconButton.qml

@@ -14,16 +14,17 @@ RequestCard {
     // chosen labels and typed answers, per question
     property var answers: questions.map(() => [])
     property var custom: questions.map(() => "")
-    readonly property bool complete: questions.every((_, i) => answers[i].length > 0 || custom[i].trim() !== "")
+    readonly property bool complete: questions.every((_, i) => answers[i].length > 0 || custom[i] !== "")
 
-    function choose(qi, label, multiple) {
-        const next = answers.slice()
-        const list = next[qi].slice()
-        const at = list.indexOf(label)
-        if (multiple)
-            at === -1 ? list.push(label) : list.splice(at, 1)
-        next[qi] = multiple ? list : [label]
-        answers = next
+    function setAnswer(qi, labels) {
+        answers = answers.map((list, i) => i === qi ? labels : list)
+    }
+    function setCustom(qi, text) {
+        custom = custom.map((typed, i) => i === qi ? text : typed)
+    }
+    function reply() {
+        if (complete && !answering)
+            Chat.replyQuestion(request.id, answers.map((list, i) => custom[i] ? [...list, custom[i]] : list))
     }
 
     Repeater {
@@ -32,6 +33,7 @@ RequestCard {
             id: question
             required property var modelData
             required property int index
+            readonly property bool multiple: !!modelData.multiple
             Layout.fillWidth: true
             Layout.bottomMargin: 6
             spacing: 6
@@ -53,29 +55,51 @@ RequestCard {
             }
             Repeater {
                 model: question.modelData.options ?? []
-                delegate: Rectangle {
+                delegate: AbstractButton {
                     id: option
                     required property var modelData
-                    readonly property bool selected: card.answers[question.index].indexOf(modelData.label) !== -1
+                    readonly property bool chosen: card.answers[question.index].includes(modelData.label)
                     Layout.fillWidth: true
-                    implicitHeight: optionRow.implicitHeight + 14
-                    radius: Theme.radiusSmall
-                    color: selected ? Theme.accentSoft : "transparent"
-                    border.color: selected ? Theme.accent : Theme.border
-                    RowLayout {
-                        id: optionRow
-                        x: 10
-                        y: 7
-                        width: parent.width - 20
+                    horizontalPadding: 10
+                    verticalPadding: 7
+                    focusPolicy: Qt.TabFocus
+                    onClicked: {
+                        const labels = card.answers[question.index]
+                        if (question.multiple) {
+                            card.setAnswer(question.index, chosen ? labels.filter(label => label !== modelData.label)
+                                                                  : [...labels, modelData.label])
+                        } else {
+                            // one answer only: an option replaces what was typed, and the other way round
+                            typed.clear()
+                            card.setAnswer(question.index, [modelData.label])
+                        }
+                    }
+                    Accessible.role: question.multiple ? Accessible.CheckBox : Accessible.RadioButton
+                    Accessible.name: modelData.label
+                    Accessible.description: modelData.description ?? ""
+                    Accessible.checkable: true
+                    Accessible.checked: chosen
+                    HoverHandler {
+                        cursorShape: Qt.PointingHandCursor
+                    }
+                    background: Rectangle {
+                        radius: Theme.radiusSmall
+                        color: option.chosen ? Theme.accentSoft : "transparent"
+                        border.color: option.chosen ? Theme.accent : Theme.border
+                        FocusRing {
+                            visible: option.visualFocus
+                        }
+                    }
+                    contentItem: RowLayout {
                         spacing: 8
                         Rectangle {
                             Layout.alignment: Qt.AlignTop
                             Layout.topMargin: 2
                             implicitWidth: 14
                             implicitHeight: 14
-                            radius: question.modelData.multiple ? 3 : 7
-                            color: option.selected ? Theme.accent : Theme.surface
-                            border.color: option.selected ? Theme.accent : Theme.borderStrong
+                            radius: question.multiple ? 3 : 7
+                            color: option.chosen ? Theme.accent : Theme.surface
+                            border.color: option.chosen ? Theme.accent : Theme.borderStrong
                         }
                         ColumnLayout {
                             Layout.fillWidth: true
@@ -98,23 +122,19 @@ RequestCard {
                             }
                         }
                     }
-                    TapHandler {
-                        onTapped: card.choose(question.index, option.modelData.label, !!question.modelData.multiple)
-                    }
-                    HoverHandler {
-                        cursorShape: Qt.PointingHandCursor
-                    }
                 }
             }
             AppTextField {
+                id: typed
                 visible: question.modelData.custom !== false
                 Layout.fillWidth: true
                 placeholderText: qsTr("Or type your own answer")
                 onTextChanged: {
-                    const next = card.custom.slice()
-                    next[question.index] = text
-                    card.custom = next
+                    card.setCustom(question.index, text.trim())
+                    if (!question.multiple && text.trim())
+                        card.setAnswer(question.index, [])
                 }
+                onAccepted: card.reply()
             }
         }
     }
@@ -124,8 +144,7 @@ RequestCard {
             text: qsTr("Answer")
             variant: "primary"
             enabled: card.complete && !card.answering
-            onClicked: Chat.replyQuestion(card.request.id,
-                card.answers.map((list, i) => card.custom[i].trim() ? list.concat([card.custom[i].trim()]) : list))
+            onClicked: card.reply()
         }
         AppButton {
             text: qsTr("Dismiss")
