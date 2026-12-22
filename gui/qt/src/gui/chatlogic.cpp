@@ -45,40 +45,66 @@ QString compactJson(const QJsonValue &value)
     return QString::fromUtf8(QJsonDocument(QJsonArray{value}).toJson(QJsonDocument::Compact)).mid(1).chopped(1);
 }
 
-void writePretty(const QJsonValue &value, int depth, QString &out)
+// Valid JSON text on indented lines: the keys in their order, the numbers as they are, and letters
+// sent as \u00b5 as those letters.
+QString indentJson(const QString &json)
 {
-    const QString indent(2 * (depth + 1), QLatin1Char(' '));
-    const QString close(2 * depth, QLatin1Char(' '));
-    if (value.isObject()) {
-        const QJsonObject object = value.toObject();
-        if (object.isEmpty()) {
-            out += QStringLiteral("{}");
-            return;
+    QString out;
+    int depth = 0;
+    auto breakLine = [&] { out += QLatin1Char('\n') + QString(2 * depth, QLatin1Char(' ')); };
+    for (qsizetype i = 0; i < json.size(); ++i) {
+        const QChar c = json[i];
+        switch (c.unicode()) {
+        case '"':
+            out += c;
+            for (++i; json[i] != c; ++i) {
+                const bool escaped = json[i] == QLatin1Char('\\');
+                const ushort code = escaped && json[i + 1] == QLatin1Char('u') ? json.mid(i + 2, 4).toUShort(nullptr, 16) : 0;
+                if (code >= 0xa0) {
+                    out += QChar(code);
+                    i += 5;
+                } else {
+                    out += json[i];
+                    if (escaped)
+                        out += json[++i];
+                }
+            }
+            out += c;
+            break;
+        case '{':
+        case '[': {
+            qsizetype next = i + 1;
+            while (json[next].isSpace())
+                ++next;
+            out += c;
+            if (json[next] == QLatin1Char('}') || json[next] == QLatin1Char(']')) {
+                out += json[next];
+                i = next;
+            } else {
+                ++depth;
+                breakLine();
+            }
+            break;
         }
-        out += QStringLiteral("{\n");
-        int i = 0;
-        for (auto it = object.begin(); it != object.end(); ++it, ++i) {
-            out += indent + compactJson(QJsonValue(it.key())) + QStringLiteral(": ");
-            writePretty(it.value(), depth + 1, out);
-            out += i + 1 < object.size() ? QStringLiteral(",\n") : QStringLiteral("\n");
+        case '}':
+        case ']':
+            --depth;
+            breakLine();
+            out += c;
+            break;
+        case ',':
+            out += c;
+            breakLine();
+            break;
+        case ':':
+            out += QStringLiteral(": ");
+            break;
+        default:
+            if (!c.isSpace())
+                out += c;
         }
-        out += close + QLatin1Char('}');
-    } else if (value.isArray()) {
-        const QJsonArray array = value.toArray();
-        if (array.isEmpty()) {
-            out += QStringLiteral("[]");
-            return;
-        }
-        out += QStringLiteral("[\n");
-        for (int i = 0; i < array.size(); ++i) {
-            out += indent;
-            writePretty(array[i], depth + 1, out);
-            out += i + 1 < array.size() ? QStringLiteral(",\n") : QStringLiteral("\n");
-        }
-        out += close + QLatin1Char(']');
-    } else {
-        out += compactJson(value);
     }
+    return out;
 }
 
 QString toolLine(const QJsonObject &part)
@@ -225,7 +251,7 @@ PermissionView describePermission(const QJsonObject &request, const QJsonObject 
     };
     const QString input = tool.isEmpty()
         ? QString()
-        : prettyJson(tool.value(QStringLiteral("state")).toObject().value(QStringLiteral("input")));
+        : pretty(tool.value(QStringLiteral("state")).toObject().value(QStringLiteral("input")));
     const QString permission = str(request, "permission");
     if (permission == QStringLiteral("bash"))
         return {QStringLiteral("Run this command?"), metaText("command")};
@@ -295,27 +321,15 @@ QList<MarkdownBlock> splitMarkdown(const QString &text)
     return blocks;
 }
 
-QString prettyJson(const QJsonValue &value)
-{
-    QString out;
-    writePretty(value, 0, out);
-    return out;
-}
-
 QString pretty(const QJsonValue &value)
 {
-    if (value.isString()) {
-        const QString text = value.toString();
-        const QString trimmed = text.trimmed();
-        if (trimmed.startsWith(QLatin1Char('{')) || trimmed.startsWith(QLatin1Char('['))) {
-            QJsonParseError error;
-            const QJsonDocument document = QJsonDocument::fromJson(trimmed.toUtf8(), &error);
-            if (error.error == QJsonParseError::NoError)
-                return prettyJson(document.isObject() ? QJsonValue(document.object()) : QJsonValue(document.array()));
-        }
+    const QString text = value.isString() ? value.toString() : compactJson(value);
+    const QString trimmed = text.trimmed();
+    if (!trimmed.startsWith(QLatin1Char('{')) && !trimmed.startsWith(QLatin1Char('[')))
         return text;
-    }
-    return prettyJson(value);
+    QJsonParseError error;
+    QJsonDocument::fromJson(trimmed.toUtf8(), &error);
+    return error.error == QJsonParseError::NoError ? indentJson(trimmed) : text;
 }
 
 QString humanizeTool(const QString &tool)

@@ -61,8 +61,6 @@ struct MarkdownBlock
 };
 QList<MarkdownBlock> splitMarkdown(const QString &text);
 
-// JSON indented by two spaces, like JSON.stringify(value, null, 2).
-QString prettyJson(const QJsonValue &value);
 // A tool's input or output for reading: JSON (also JSON in a string) indented, text as it is.
 QString pretty(const QJsonValue &value);
 // "bec_device_read" -> "Bec device read"

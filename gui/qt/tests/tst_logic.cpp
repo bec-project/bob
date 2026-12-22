@@ -360,6 +360,14 @@ void TestLogic::makesToolTextReadable()
 {
     QCOMPARE(ChatLogic::pretty(QJsonValue(R"({"a":[1,2]})")), QStringLiteral("{\n  \"a\": [\n    1,\n    2\n  ]\n}"));
     QCOMPARE(ChatLogic::pretty(QJsonValue("plain")), QStringLiteral("plain"));
+    QCOMPARE(ChatLogic::pretty(QJsonValue("{not json}")), QStringLiteral("{not json}"));
+    QCOMPARE(ChatLogic::pretty(json(R"({"command":"ls"})")), QStringLiteral("{\n  \"command\": \"ls\"\n}"));
+    // as it was sent: the keys in their order, the numbers digit by digit
+    QCOMPARE(ChatLogic::pretty(QJsonValue(R"({ "summary": "2 { \"open\" }, ok:", "value": 1.0, "data": [ ], "id": 12345678901234567890, "b": {} })")),
+             QStringLiteral("{\n  \"summary\": \"2 { \\\"open\\\" }, ok:\",\n  \"value\": 1.0,\n  \"data\": [],\n"
+                            "  \"id\": 12345678901234567890,\n  \"b\": {}\n}"));
+    QCOMPARE(ChatLogic::pretty(QJsonValue(R"(["5 \u00b5m", "a\u0022b", "C:\\u00b5", "\ud83d\ude00"])")),
+             QStringLiteral("[\n  \"5 µm\",\n  \"a\\u0022b\",\n  \"C:\\\\u00b5\",\n  \"😀\"\n]"));
     QCOMPARE(ChatLogic::humanizeTool("bec_device_read"), QStringLiteral("Bec device read"));
     QCOMPARE(ChatLogic::childSessionID(json(R"({"state":{"metadata":{"sessionId":"ses_9"}}})")), QStringLiteral("ses_9"));
     QCOMPARE(ChatLogic::noThinkingVariant(json(R"({"variants":{"fast":{},"no-thinking":{}}})")), QStringLiteral("no-thinking"));
