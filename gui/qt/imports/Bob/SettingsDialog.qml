@@ -122,10 +122,13 @@ Dialog {
                             Layout.fillWidth: true
                             spacing: 2
                             Text {
+                                id: pluginName
+                                Layout.fillWidth: true
                                 text: pluginRow.modelData.plugin.name + " · " + pluginRow.modelData.server
                                 textFormat: Text.PlainText
                                 color: Theme.text
                                 font.weight: Font.Medium
+                                elide: Text.ElideRight
                             }
                             Text {
                                 Layout.fillWidth: true
@@ -146,6 +149,7 @@ Dialog {
                         }
                         ToggleSwitch {
                             Layout.alignment: Qt.AlignTop
+                            Accessible.name: pluginName.text
                             checked: pluginRow.on
                             onToggled: Plugins.setEnabled(pluginRow.modelData.server, checked)
                         }
