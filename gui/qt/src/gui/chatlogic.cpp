@@ -171,7 +171,7 @@ std::optional<RecallStep> recallStep(const QStringList &history, const Recall &r
 }
 
 QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entries, bool thinking,
-                     const QDateTime &exported, double now)
+                     const QDateTime &exported)
 {
     const QString title = str(session, "title");
     QStringList lines = {QStringLiteral("# %1").arg(title.isEmpty() ? QStringLiteral("Chat") : title), QString()};
@@ -213,7 +213,7 @@ QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entr
             lines << QStringLiteral("Tools:") << QString() << tools << QString();
         if (!answers.isEmpty())
             lines << answers.join(QStringLiteral("\n\n")) << QString();
-        const TurnStats stats = turnStats(entries, turn, now);
+        const TurnStats stats = turnStats(entries, turn);
         QStringList usage;
         if (!stats.modelID.isEmpty())
             usage << stats.modelID;

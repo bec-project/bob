@@ -26,12 +26,10 @@ struct Turn
 
 struct TurnStats
 {
-    // Milliseconds from the prompt to the last completed step, or until now while running
-    double elapsedMs = 0;
-    bool running = false;
-    // When the turn began, and when its last step completed (0 while running)
+    // When the turn began, and when it last did something
     double startMs = 0;
     double endMs = 0;
+    double elapsedMs = 0;
     Tokens tokens;
     double cost = 0;
     // The context the last step sent: its input plus cached input
@@ -49,7 +47,7 @@ QList<Turn> groupTurns(const QList<MessageEntry> &entries);
 // meanwhile wait, or else the last.
 int liveTurn(const QList<MessageEntry> &entries, const QList<Turn> &turns);
 
-TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double now);
+TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn);
 
 QString formatTokens(double value);
 QString formatDuration(double ms);

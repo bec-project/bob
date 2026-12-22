@@ -24,6 +24,7 @@ private slots:
     void findsTheChatASubAgentWorksFor();
     void recordsSessionErrorsInWords();
     void groupsTheStepsOfEachPrompt();
+    void endsATurnThatBrokeOff();
     void findsTheTurnThatRuns();
     void formatsNumbers();
     void takesTheChatsOwnPrompts();

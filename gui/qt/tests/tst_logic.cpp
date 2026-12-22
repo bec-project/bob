@@ -243,14 +243,23 @@ void TestLogic::groupsTheStepsOfEachPrompt()
     const QList<Turn> turns = groupTurns(entries);
     QCOMPARE(turns.size(), 2);
     QCOMPARE(turns[0].steps.size(), 2);
-    const TurnStats done = turnStats(entries, turns[0], 99999);
+    const TurnStats done = turnStats(entries, turns[0]);
     QCOMPARE(done.elapsedMs, 3000.0);
-    QVERIFY(!done.running);
     QCOMPARE(done.contextTokens, 150.0);
     QCOMPARE(done.tokens.input, 250.0);
-    const TurnStats running = turnStats(entries, turns[1], 6000);
-    QVERIFY(running.running);
-    QCOMPARE(running.elapsedMs, 1000.0);
+}
+
+void TestLogic::endsATurnThatBrokeOff()
+{
+    // as OpenCode keeps an answer it was killed in: without an end and without an error
+    QList<MessageEntry> entries = {user("msg_1", 1000), assistant("msg_2", "msg_1", 1100)};
+    auto elapsed = [&entries] { return turnStats(entries, groupTurns(entries).last()).elapsedMs; };
+    QCOMPARE(elapsed(), 100.0);
+    entries[1].parts = {json(R"({"id":"prt_1","type":"tool","state":{"status":"completed","time":{"start":1200,"end":1500}}})"),
+                        json(R"({"id":"prt_2","type":"text","text":"","time":{"start":1700}})")};
+    QCOMPARE(elapsed(), 700.0);
+    entries << user("msg_3", 9000);
+    QCOMPARE(elapsed(), 0.0);
 }
 
 void TestLogic::findsTheTurnThatRuns()
@@ -356,7 +365,7 @@ void TestLogic::exportsTheChatAsMarkdown()
                     json(R"({"id":"p3","type":"tool","tool":"bec_mcp_bec_status","callID":"c","state":{"status":"completed","input":{},"output":"{}","title":"","metadata":{},"time":{"start":1,"end":2}}})"),
                     json(R"({"id":"p4","type":"text","text":"Yes, all services run."})")};
     const QDateTime exported(QDate(1970, 1, 2), QTime(8, 5), QTimeZone::UTC);
-    const QString markdown = ChatLogic::chatMarkdown(session, {prompt, answer}, false, exported, 99999);
+    const QString markdown = ChatLogic::chatMarkdown(session, {prompt, answer}, false, exported);
     QVERIFY2(markdown.contains("Exported 1970-01-02 08:05 UTC · started 1970-01-01 00:00 UTC\n"), qPrintable(markdown));
     QVERIFY(markdown.contains("# Beamline health/check"));
     QVERIFY(markdown.contains("## You\n\nIs it healthy?"));
@@ -364,12 +373,12 @@ void TestLogic::exportsTheChatAsMarkdown()
     QVERIFY(markdown.contains("Yes, all services run."));
     QVERIFY2(markdown.contains("*Qwen · 2.1 s · 1.2k in · 40 out*"), qPrintable(markdown));
     QVERIFY(!markdown.contains("Let me check."));
-    QVERIFY(ChatLogic::chatMarkdown(session, {prompt, answer}, true, exported, 99999).contains("Let me check."));
+    QVERIFY(ChatLogic::chatMarkdown(session, {prompt, answer}, true, exported).contains("Let me check."));
 
     MessageEntry summary = assistant("msg_4", "msg_3", 4100, 5100);
     summary.info.insert("summary", true);
     summary.parts = {json(R"({"id":"p5","type":"text","text":"So far: all is well."})")};
-    const QString compacted = ChatLogic::chatMarkdown(session, {prompt, answer, compaction("msg_3", 4000), summary}, false, exported, 99999);
+    const QString compacted = ChatLogic::chatMarkdown(session, {prompt, answer, compaction("msg_3", 4000), summary}, false, exported);
     QCOMPARE(compacted.count("## You"), 1);
     QVERIFY2(compacted.contains("out*\n\n## Summary of the earlier chat\n\nSo far: all is well.\n"), qPrintable(compacted));
 

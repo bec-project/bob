@@ -20,6 +20,22 @@ QString fixed(double value, int decimals)
     return QString::number(value, 'f', decimals);
 }
 
+// When a step ended, or last did something: one that runs, or that broke off with its server, has
+// no time of its end.
+double endOf(const MessageEntry &step)
+{
+    const QJsonObject time = object(step.info, "time");
+    double end = number(time, "completed");
+    if (end > 0)
+        return end;
+    end = number(time, "created");
+    for (const QJsonObject &part : step.parts) {
+        for (const QJsonObject &at : {object(part, "time"), object(object(part, "state"), "time")})
+            end = qMax(end, qMax(number(at, "start"), number(at, "end")));
+    }
+    return end;
+}
+
 }  // namespace
 
 Tokens &Tokens::operator+=(const Tokens &other)
@@ -72,10 +88,9 @@ int liveTurn(const QList<MessageEntry> &entries, const QList<Turn> &turns)
     return last;
 }
 
-TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double now)
+TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn)
 {
     TurnStats stats;
-    double end = 0;
     for (int index : turn.steps) {
         const MessageEntry &step = entries[index];
         stats.tokens += messageTokens(step.info);
@@ -84,19 +99,16 @@ TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double
             if (part.value(QStringLiteral("type")).toString() == QStringLiteral("tool"))
                 ++stats.toolCalls;
         }
-        const double completed = number(object(step.info, "time"), "completed");
-        if (completed > 0)
-            end = qMax(end, completed);
-        else if (step.info.value(QStringLiteral("error")).isUndefined() || step.info.value(QStringLiteral("error")).isNull())
-            stats.running = true;
+        stats.endMs = qMax(stats.endMs, endOf(step));
     }
     const QJsonObject *last = turn.steps.isEmpty() ? nullptr : &entries[turn.steps.last()].info;
     const QJsonObject *user = turn.user >= 0 ? &entries[turn.user].info : nullptr;
-    double start = now;
     if (user)
-        start = number(object(*user, "time"), "created");
+        stats.startMs = number(object(*user, "time"), "created");
     else if (!turn.steps.isEmpty())
-        start = number(object(entries[turn.steps.first()].info, "time"), "created");
+        stats.startMs = number(object(entries[turn.steps.first()].info, "time"), "created");
+    stats.endMs = qMax(stats.startMs, stats.endMs);
+    stats.elapsedMs = stats.endMs - stats.startMs;
     // A step reports its tokens when it finishes, so the context is the last step that has some.
     for (auto it = turn.steps.crbegin(); it != turn.steps.crend(); ++it) {
         const Tokens tokens = messageTokens(entries[*it].info);
@@ -105,12 +117,6 @@ TurnStats turnStats(const QList<MessageEntry> &entries, const Turn &turn, double
             break;
         }
     }
-    // a stopped step may have no completion time: end the turn where its last step began
-    const double lastCreated = last ? number(object(*last, "time"), "created") : start;
-    const double finish = stats.running ? now : (end > 0 ? end : lastCreated);
-    stats.startMs = start;
-    stats.endMs = stats.running ? 0 : finish;
-    stats.elapsedMs = qMax(0.0, finish - start);
     const QJsonObject userModel = user ? object(*user, "model") : QJsonObject();
     auto pick = [&](const char *stepKey, const char *userKey) {
         const QString fromStep = last ? last->value(QLatin1String(stepKey)).toString() : QString();

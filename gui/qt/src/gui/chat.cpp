@@ -27,11 +27,6 @@ QJsonObject obj(const QJsonObject &object, const char *key)
     return object.value(QLatin1String(key)).toObject();
 }
 
-double now()
-{
-    return double(QDateTime::currentMSecsSinceEpoch());
-}
-
 struct McpState
 {
     const char *tone;
@@ -453,15 +448,16 @@ void Chat::updateUsage()
     int tools = 0;
     int prompts = 0;
     std::optional<TurnStats> last;
-    const double clock = now();
-    for (const Turn &turn : turns) {
+    const int live = busy() ? liveTurn(entries, turns) : -1;
+    for (int t = 0; t < turns.size(); ++t) {
+        const Turn &turn = turns[t];
         // not the messages OpenCode adds when it compacts the chat
         if (turn.user >= 0 && !promptText(entries[turn.user]).isEmpty())
             ++prompts;
-        const TurnStats stats = turnStats(entries, turn, clock);
+        const TurnStats stats = turnStats(entries, turn);
         tokens += stats.tokens;
         cost += stats.cost;
-        time += stats.elapsedMs;
+        time += t == live ? qMax(0.0, double(QDateTime::currentMSecsSinceEpoch()) - stats.startMs) : stats.elapsedMs;
         tools += stats.toolCalls;
         // a stopped or running turn has no token count yet: keep the last one that has
         if (stats.contextTokens > 0)
@@ -889,7 +885,7 @@ void Chat::copyChat()
         return;
     QGuiApplication::clipboard()->setText(ChatLogic::chatMarkdown(m_client->data().sessions.value(m_currentId),
                                                                   m_client->data().messages.value(m_currentId), false,
-                                                                  QDateTime::currentDateTime(), now()));
+                                                                  QDateTime::currentDateTime()));
     setNotice(QStringLiteral("Copied the chat as Markdown."));
 }
 
@@ -899,7 +895,7 @@ void Chat::exportChat()
         return;
     const QJsonObject session = m_client->data().sessions.value(m_currentId);
     const QString markdown = ChatLogic::chatMarkdown(session, m_client->data().messages.value(m_currentId), false,
-                                                     QDateTime::currentDateTime(), now());
+                                                     QDateTime::currentDateTime());
     Desktop desktop;
     const QVariantMap saved = desktop.saveDownload(ChatLogic::exportFileName(session), markdown);
     if (saved.contains(QStringLiteral("path")))

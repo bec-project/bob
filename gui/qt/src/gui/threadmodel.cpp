@@ -2,8 +2,6 @@
 
 #include "chatlogic.h"
 
-#include <QDateTime>
-
 #include <algorithm>
 
 namespace {
@@ -262,7 +260,7 @@ void ThreadModel::addTurn(QList<Row> &rows, const Input &input, const Turn &turn
         rows << row(QStringLiteral("w:") + turn.id, QStringLiteral("working"), {}, undone);
 
     if (!turn.steps.isEmpty() || live) {
-        const TurnStats stats = turnStats(entries, turn, double(QDateTime::currentMSecsSinceEpoch()));
+        const TurnStats stats = turnStats(entries, turn);
         QString model = stats.modelID;
         if (!model.isEmpty()) {
             if (ChatLogic::isNoThinking(stats.variant))
@@ -276,8 +274,7 @@ void ThreadModel::addTurn(QList<Row> &rows, const Input &input, const Turn &turn
              QStringLiteral("%1/%2%3").arg(stats.providerID, stats.modelID,
                                             stats.variant.isEmpty() ? QString() : QStringLiteral(" (%1)").arg(stats.variant))},
             {QStringLiteral("start"), stats.startMs},
-            // a turn shown after it stopped keeps the time it had then
-            {QStringLiteral("end"), stats.running && !live ? stats.startMs + stats.elapsedMs : stats.endMs},
+            {QStringLiteral("end"), live ? 0.0 : stats.endMs},
             {QStringLiteral("live"), live},
             {QStringLiteral("tokens"), stats.tokens.input + stats.tokens.output > 0
                                            ? QStringLiteral("%1 in · %2 out").arg(formatTokens(stats.tokens.input), formatTokens(stats.tokens.output))

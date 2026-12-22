@@ -37,7 +37,7 @@ std::optional<RecallStep> recallStep(const QStringList &history, const Recall &r
 
 // The chat as Markdown: prompts, answers, the tools each answer used, and its usage.
 QString chatMarkdown(const QJsonObject &session, const QList<MessageEntry> &entries, bool thinking,
-                     const QDateTime &exported, double now);
+                     const QDateTime &exported);
 
 // A file name for the export: the chat title, made safe.
 QString exportFileName(const QJsonObject &session);
