@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net"
 	"reflect"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -53,7 +54,7 @@ func TestSRTEndpointsReachThisMachineOnLoopback(t *testing.T) {
 	}
 }
 
-func TestSRTSettingsLetOpenCodeServeOnLoopback(t *testing.T) {
+func TestSRTSettingsOpenLoopbackAndNoSharedFolder(t *testing.T) {
 	var settings srtSettings
 	applyPlatformSettings(&settings, sandboxTools{})
 	encoded, err := json.Marshal(settings)
@@ -62,6 +63,11 @@ func TestSRTSettingsLetOpenCodeServeOnLoopback(t *testing.T) {
 	}
 	if !settings.Network.AllowLocalBinding {
 		t.Fatal("OpenCode could not serve on loopback")
+	}
+	for _, folder := range []string{"/tmp/claude", "/private/tmp/claude"} {
+		if !slices.Contains(settings.Filesystem.DenyWrite, folder) {
+			t.Errorf("the sandbox could write to %s, which srt opens to every sandbox", folder)
+		}
 	}
 	for _, key := range []string{"bwrapPath", "socatPath", "seccomp"} {
 		if strings.Contains(string(encoded), `"`+key+`"`) {

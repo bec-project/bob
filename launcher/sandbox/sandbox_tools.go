@@ -2,7 +2,9 @@ package sandbox
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"os"
 	"os/exec"
 	"path/filepath"
 	"strconv"
@@ -10,7 +12,10 @@ import (
 	"time"
 )
 
-const pinnedOpenCodeVersion = "1.18.35"
+const (
+	pinnedOpenCodeVersion = "1.18.35"
+	pinnedSRTVersion      = "0.0.81"
+)
 
 // validateNodeVersion checks the selected runtime before it executes SRT. Do not inherit
 // NODE_OPTIONS, preload settings or other host environment while running this host-side check.
@@ -54,14 +59,44 @@ func validateOpenCodeVersion(ctx context.Context, executable string) error {
 	return nil
 }
 
+// validateSRTVersion ties the settings bob gives sandbox-runtime to the release they were checked
+// with: another one may isolate less with the same settings. Upgrading it requires reviewing what
+// changed and rerunning the real sandbox tests on Linux and macOS.
+func validateSRTVersion(cli string) error {
+	cli, err := filepath.EvalSymlinks(cli)
+	if err != nil {
+		return err
+	}
+	encoded, err := os.ReadFile(filepath.Join(filepath.Dir(filepath.Dir(cli)), "package.json"))
+	if err != nil {
+		return fmt.Errorf("check sandbox-runtime's version: %w", err)
+	}
+	var manifest struct {
+		Version string `json:"version"`
+	}
+	if err := json.Unmarshal(encoded, &manifest); err != nil {
+		return fmt.Errorf("check sandbox-runtime's version: %w", err)
+	}
+	if manifest.Version != pinnedSRTVersion {
+		return fmt.Errorf("sandbox-runtime %q at %s is not the release bob's sandbox was checked with; install @anthropic-ai/sandbox-runtime@%s", manifest.Version, cli, pinnedSRTVersion)
+	}
+	return nil
+}
+
+// versionTimeout leaves time to load a large executable from a cold or busy disk; tests shorten it.
+var versionTimeout = 30 * time.Second
+
 func sandboxRuntimeVersion(parent context.Context, executable string) (string, error) {
-	ctx, cancel := context.WithTimeout(parent, 5*time.Second)
+	ctx, cancel := context.WithTimeout(parent, versionTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, executable, "--version")
 	cmd.Dir = filepath.Dir(executable)
 	cmd.Env = []string{"PATH=/usr/bin:/bin"}
 	cmd.WaitDelay = time.Second
 	output, err := cmd.Output()
+	if err != nil && parent.Err() == nil && ctx.Err() != nil {
+		err = fmt.Errorf("it did not answer within %s", versionTimeout)
+	}
 	return strings.TrimSpace(string(output)), err
 }
 

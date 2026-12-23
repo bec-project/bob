@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 )
 
@@ -12,6 +13,7 @@ import (
 type Manager struct {
 	hostMCPs []*hostMCPProcess
 	sandbox  *sandboxProcess
+	homeLock *os.File
 }
 
 type Connection struct {
@@ -61,12 +63,15 @@ func (m *Manager) Check(context.Context) error {
 
 func (m *Manager) Stop(parent context.Context) (stopErr error) {
 	defer func() { stopErr = errors.Join(stopErr, m.stopHostMCPs(parent)) }()
-	if m.sandbox == nil {
-		return nil
+	if m.sandbox != nil {
+		stopErr = m.sandbox.stop(parent)
+		m.sandbox = nil
 	}
-	err := m.sandbox.stop(parent)
-	m.sandbox = nil
-	return err
+	if m.homeLock != nil {
+		m.homeLock.Close()
+		m.homeLock = nil
+	}
+	return stopErr
 }
 
 func waitReady(ctx context.Context, connection Connection) error {

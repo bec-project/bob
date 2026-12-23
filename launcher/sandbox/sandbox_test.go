@@ -2,10 +2,14 @@ package sandbox
 
 import (
 	"bytes"
+	"context"
+	"io"
 	"net"
 	"os"
 	"path/filepath"
+	"syscall"
 	"testing"
+	"time"
 )
 
 func sandboxTestOptions(t *testing.T) resolvedOptions {
@@ -78,6 +82,56 @@ func TestWayInIsServedFromAnInheritedUnixListener(t *testing.T) {
 	n, _ := conn.Read(reply)
 	if string(reply[:n]) != "HELLO" {
 		t.Fatalf("reply %q", reply[:n])
+	}
+}
+
+// exhaustedListener fails its first Accept, as in a process that ran out of file descriptors.
+type exhaustedListener struct {
+	net.Listener
+	failed bool
+}
+
+func (l *exhaustedListener) Accept() (net.Conn, error) {
+	if !l.failed {
+		l.failed = true
+		return nil, &net.OpError{Op: "accept", Net: "tcp", Err: syscall.EMFILE}
+	}
+	return l.Listener.Accept()
+}
+
+func TestTunnelOutlastsAFailedAccept(t *testing.T) {
+	listener, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	ended := make(chan struct{})
+	go func() {
+		serveTunnel(&exhaustedListener{Listener: listener}, func(context.Context) (net.Conn, error) {
+			near, far := net.Pipe()
+			go func() {
+				far.Write([]byte("served"))
+				far.Close()
+			}()
+			return near, nil
+		})
+		close(ended)
+	}()
+	conn, err := net.Dial("tcp", listener.Addr().String())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	conn.SetDeadline(time.Now().Add(5 * time.Second))
+	reply := make([]byte, 6)
+	if _, err := io.ReadFull(conn, reply); err != nil || string(reply) != "served" {
+		t.Fatalf("a tunnel whose first accept failed answered %q, %v", reply, err)
+	}
+	listener.Close()
+	select {
+	case <-ended:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the tunnel outlived its listener")
 	}
 }
 

@@ -29,8 +29,13 @@ const tunnelDialTimeout = 10 * time.Second
 func serveTunnel(listener net.Listener, dial func(context.Context) (net.Conn, error)) {
 	for {
 		conn, err := listener.Accept()
-		if err != nil {
+		if errors.Is(err, net.ErrClosed) {
 			return
+		}
+		if err != nil {
+			// Any other error passes, such as too many open files once connections close.
+			time.Sleep(100 * time.Millisecond)
+			continue
 		}
 		go func() {
 			ctx, cancel := context.WithTimeout(context.Background(), tunnelDialTimeout)
@@ -91,7 +96,8 @@ const srtLongestSocket = "claude-socks-0123456789abcdef.sock"
 
 // RunSandboxHelper runs in the sandbox, in place of OpenCode: it checks the sandbox's
 // confinement, serves the app's way in where it gets one (the listening Unix socket on standard
-// input, on Linux), then runs command, OpenCode, and exits with it.
+// input, on Linux), then runs command, OpenCode, and exits with it. Where standard input is not the
+// way in (on macOS), command ends once standard input does.
 func RunSandboxHelper(command []string) error {
 	if len(command) == 1 && command[0] == confinementProbeCommand {
 		if err := runConfinementProbe(); err != nil {
@@ -125,6 +131,9 @@ func RunSandboxHelper(command []string) error {
 	cmd.Stdin, cmd.Stdout, cmd.Stderr = nil, os.Stdout, os.Stderr
 	if err := cmd.Start(); err != nil {
 		return fmt.Errorf("start OpenCode: %w", err)
+	}
+	if listener == nil {
+		go endWithInput(os.Stdin, cmd.Process)
 	}
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGTERM, syscall.SIGINT)

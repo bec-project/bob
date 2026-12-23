@@ -1,6 +1,7 @@
 # Repository Guidelines — `bob`
 
-`bob` runs OpenCode backends on the host in a bubblewrap sandbox. Prefer focused changes,
+`bob` runs OpenCode backends on the host under Anthropic's sandbox-runtime (`srt`): bubblewrap on
+Linux, and Seatbelt on macOS, for development only. Prefer focused changes,
 follow existing local patterns, and preserve lifecycle cleanup and the sandbox's isolation policy.
 
 This file is an agent-oriented operating manual. Human-facing documentation lives in
@@ -9,7 +10,7 @@ Configuration examples live in `deploy/bob.example.toml`.
 
 ## Core Rules
 
-- Keep sandbox lifecycle, bubblewrap arguments and tunnels in `launcher/sandbox`, bob's
+- Keep sandbox lifecycle, srt's settings and tunnels in `launcher/sandbox`, bob's
   sandbox manager; keep CLI concerns in `launcher/cmd/bob-manager`.
 - Calls to one `Manager` must be serialized. Preserve cleanup state until every process bob
   started has exited; a host MCP server that has not been reaped stays recorded for a retry and
@@ -18,8 +19,9 @@ Configuration examples live in `deploy/bob.example.toml`.
   Never stop processes by name or perform broad cleanup.
 - The sandbox sees only what it is given. Keep srt's `denyRead: ["/"]` and re-allow nothing
   beyond: OpenCode, bob-manager, `bash` and `socat`, the library folders, srt's `apply-seccomp`,
-  `/etc/pki`, `/etc/ssl` and `/etc/hosts`, the three persistent data/cache/state directories,
-  and the generated read-only policy tree. Never expose the whole sandbox.home or a workspace.
+  `/etc/pki`, `/etc/ssl` and `/etc/hosts` (on macOS, the system paths in `platformReadable`),
+  the three persistent data/cache/state directories, and the generated read-only policy tree.
+  Never expose the whole sandbox.home or a workspace.
 - Use srt as its README describes: its settings file, its own seccomp filter (never
   `allowAllUnixSockets`), its proxies with its `NO_PROXY`, on Node.js. Add nothing to its
   bubblewrap.
@@ -33,10 +35,12 @@ Configuration examples live in `deploy/bob.example.toml`.
 - Keep secrets out of bwrap arguments and diagnostics: the provider token and server password go
   through the environment. Keep the sandbox's environment built from scratch; never pass
   bob-manager's own environment through.
-- Keep the sandbox without a network of its own. It reaches only the configured provider and MCP
-  endpoints, through srt's proxies; the app's way in is the only connection into it. Never hand
-  the sandbox a TCP or UDP socket made outside: it belongs to the host's network and can be
-  reconnected anywhere the host reaches. The way in is a listening Unix socket.
+- The agent must not outlive bob-manager, even one that is killed (`process.go`): nobody could stop
+  it, and it would go on calling MCP tools.
+- On Linux, keep the sandbox without a network of its own. It reaches only the configured
+  provider and MCP endpoints, through srt's proxies; the app's way in is the only connection into
+  it. Never hand the sandbox a TCP or UDP socket made outside: it belongs to the host's network
+  and can be reconnected anywhere the host reaches. The way in is a listening Unix socket.
 - Reject direct workspace settings. OpenCode's v2 location loader ignores the legacy project
   configuration flags; keep its working directory in the generated read-only policy home.
 - Reject symlink aliases from data/cache/state into other host storage. Preserve stored messages
@@ -56,9 +60,17 @@ Read the affected implementation and its tests. For unfamiliar areas, start here
 - `launcher/sandbox/options.go` — defaults, validation, rejected workspace settings, and the
   launch's name and password
 - `launcher/sandbox/srt.go` — sandbox-runtime's settings, the allowed domains, the
-  environment, and startup
+  environment, and startup; `srt_linux.go` and `srt_darwin.go` hold what differs by platform
 - `launcher/sandbox/sandbox.go` — the sandbox process: check and stop, OpenCode lookup,
   and OpenCode's configuration
+- `launcher/sandbox/sandbox_tools.go` — the releases of OpenCode, sandbox-runtime and Node.js that
+  bob accepts, and where they may be installed
+- `launcher/sandbox/sandbox_data.go` — `sandbox.home`: its folders and its lock
+- `launcher/sandbox/opencode_policy.go` — the generated policy directory, and the check of
+  OpenCode's effective configuration, agents and sessions
+- `launcher/sandbox/confinement.go` and its platform files — what the helper checks before
+  OpenCode starts
+- `launcher/sandbox/process.go` — process groups that end with bob-manager
 - `launcher/sandbox/tunnel.go` — the app's way in and the helper that serves it in the
   sandbox (`bob-manager --sandbox-helper`)
 - `launcher/sandbox/manager.go` — the `Manager` API, connection JSON, and readiness
@@ -67,13 +79,13 @@ Read the affected implementation and its tests. For unfamiliar areas, start here
 - `launcher/sandbox/runtime.go` — short helper commands with process-group cancellation
 - `launcher/sandbox/opencode.json` — OpenCode's base configuration, built into
   bob-manager
-- `launcher/cmd/bob-manager/config.go` — TOML loading, removed settings, and relative paths
+- `launcher/cmd/bob-manager/config.go` — TOML loading, unknown settings, and relative paths
 - `launcher/cmd/bob-manager/main.go` — arguments, signals, the sandbox helper, and the
   broker-or-locate entry point
 - `launcher/cmd/bob-manager/broker.go` — the per-user broker that runs one Manager for all of a
   user's clients, and the locate step that starts it
-- `launcher/sandbox/sandbox_test.go` and `manager_test.go` — bubblewrap arguments,
-  endpoints, tunnels, and the stand-in `bwrap` for startup and cleanup tests
+- `launcher/sandbox/sandbox_test.go` and `manager_test.go` — settings, endpoints, tunnels, and
+  the stand-ins for Node.js, sandbox-runtime and OpenCode in startup and cleanup tests
 
 ## Repo Layout
 
@@ -127,28 +139,29 @@ If you change:
 
 ## Lifecycle And Isolation
 
-The launcher resolves configuration, finds `bwrap` and OpenCode, starts host MCP servers, opens
-one tunnel per endpoint in a new run directory, starts bwrap in its own process group, and waits
-for OpenCode's authenticated health through the client listener. A sandbox that exits early ends
-the wait; a failed start stops everything it started.
+The launcher resolves configuration, finds sandbox-runtime, its tools and OpenCode, locks
+`sandbox.home`, starts host MCP servers, opens the app's way in, starts srt in its own process
+group, and waits for OpenCode's authenticated health through the client listener. A sandbox that
+exits early ends the wait; a failed start stops everything it started.
 
 Cleanup uses a context independent of startup cancellation. Repeated interrupts must not interrupt
-cleanup. Stop closes the tunnels, sends SIGTERM to the sandbox's process group and SIGKILL after
-10 seconds, waits for bwrap, and removes the run directory; the home folder stays. Host MCP
+cleanup. Stop closes the app's way in, sends SIGTERM to the sandbox's process group and SIGKILL
+after 10 seconds, waits for srt, and removes the run directory; the home folder stays. Host MCP
 servers are stopped by process group within 30 seconds; unresolved ones stay recorded for a retry.
 Preserve errors for callers through wrapping and `errors.Join`.
 
 Readiness requests must go directly to the client listener, without environment proxies or
 redirects. Startup errors include the sandbox's recent output, with the provider token redacted.
 
-The sandbox has no network. It reaches the configured endpoints by host and port through
+On Linux the sandbox has no network. It reaches the configured endpoints by host and port through
 sandbox-runtime's proxies and does not enforce URL paths. The agent can call only MCP tools, runs
 as the user's UID, sees few host files (OpenCode, bash, socat, the library folders, the CA
 certificates and the hosts file), holds the provider token in its environment, and runs under
 srt's seccomp filter, which refuses Unix sockets, io_uring, new namespaces and mounting. There is
-no SELinux confinement. Preserve the documented policy and isolation limits
-rather than promising stronger guarantees. Host-control sockets remain dangerous even through
-read-only mounts.
+no SELinux confinement. On macOS the sandbox shares the Mac's network and reaches all of its
+loopback ports; the sandbox README lists the differences. Preserve the documented policy and
+isolation limits rather than promising stronger guarantees. Host-control sockets remain dangerous
+even through read-only mounts.
 
 ## Validation
 
@@ -170,14 +183,14 @@ go vet ./...
 go build -o ../build/bob-manager ./cmd/bob-manager
 ```
 
-Unit tests should use temporary directories, the stand-in `bwrap`, and synthetic endpoints. Reuse
+Unit tests should use temporary directories, the stand-in tools, and synthetic endpoints. Reuse
 the existing sandbox, broker, and signal helpers. Do not rely on a real provider, production
 credentials, or hardware for tests. The Ctrl-C broker test runs on Linux only.
 
-For isolation changes, run the opt-in real Linux suite in `ci/sandbox_linux_test.py` and the
-pinned executable policy regression; see the sandbox manager's README. Say so when the required
-Linux host or binaries are unavailable. Distinguish unit tests, simulated platform control flow,
-cross-compilation, and actual deployment checks.
+For isolation changes, run the opt-in real suites in `ci/sandbox_linux_test.py` and
+`ci/sandbox_macos_test.py` and the pinned executable policy regression; see the sandbox manager's
+README. Say so when the required Linux host or binaries are unavailable. Distinguish unit tests,
+simulated platform control flow, cross-compilation, and actual deployment checks.
 
 ## Style And Change Hygiene
 
@@ -196,8 +209,8 @@ ruff check --config ruff.toml ci
 
 ## Development Environment
 
-Requires Go 1.25+ and host Python 3.11+. Running bob needs Linux with `bwrap` on the PATH,
-unprivileged user namespaces, and an OpenCode executable; unit tests need none of these. Use an
+Requires Go 1.25+ and host Python 3.11+. Running bob needs what the sandbox README lists under
+"Runtime requirements"; unit tests need none of it. Use an
 existing suitable environment; keep machine paths and environment activation instructions out of
 committed repository guidance.
 

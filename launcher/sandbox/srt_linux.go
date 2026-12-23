@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"syscall"
 )
 
 // On Linux, srt builds a bubblewrap sandbox with a network namespace of its own and applies its
@@ -17,6 +18,10 @@ const maxSocketPath = 107
 
 // sandboxCommandEnvironment preserves the environment srt generated for Linux.
 func sandboxCommandEnvironment(environment []string) []string { return environment }
+
+// endWithManager has the kernel end the program with bob-manager, even one that was killed. srt
+// then stops the sandbox itself.
+func endWithManager(attributes *syscall.SysProcAttr) { attributes.Pdeathsig = syscall.SIGTERM }
 
 // findBwrap finds bubblewrap, which srt builds the sandbox with.
 func findBwrap() (string, error) {
@@ -47,11 +52,14 @@ func platformReadable(tools sandboxTools) []string {
 	return []string{"/usr/lib64", "/usr/lib", filepath.Join(srtPackage, "vendor", "seccomp"), "/etc/pki", "/etc/ssl", "/etc/hosts"}
 }
 
-// applyPlatformSettings names the programs srt runs on Linux.
+// applyPlatformSettings names the programs srt runs on Linux and hides the host's /tmp/claude.
+// srt binds that folder writable into every sandbox, also over denyRead, but not over a credential.
+// bob's sandbox does not need it, and other programs and users of the machine may use it.
 func applyPlatformSettings(settings *srtSettings, tools sandboxTools) {
 	settings.BwrapPath = tools.bwrap
 	settings.SocatPath = tools.socat
 	settings.Seccomp = &srtSeccomp{ApplyPath: tools.applySeccomp}
+	settings.Credentials = &srtCredentials{Files: []srtCredentialFile{{Path: "/tmp/claude", Mode: "deny"}}}
 }
 
 // thisMachineEndpoint is how OpenCode reaches a port of this machine: as hostLoopbackName

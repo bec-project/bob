@@ -7,7 +7,6 @@ import (
 	"os"
 	"strconv"
 	"syscall"
-	"time"
 )
 
 // verifySandboxConfinement runs before OpenCode. macOS shows no Seatbelt status a process could
@@ -21,16 +20,10 @@ func verifySandboxConfinement() error {
 }
 
 // runConfinementProbe requires srt's macOS profile: no network but srt's proxies and loopback,
-// no Unix socket connections, and no writes outside the sandbox's own folders.
+// no Unix socket connections, and neither reads nor writes outside the sandbox's own folders.
 func runConfinementProbe() error {
-	// 192.0.2.1 is reserved for documentation: nothing answers there, so only Seatbelt can
-	// refuse the connection at once.
-	conn, err := net.DialTimeout("tcp", "192.0.2.1:9", 2*time.Second)
-	if err == nil {
-		conn.Close()
-	}
-	if !errors.Is(err, syscall.EPERM) {
-		return fmt.Errorf("a connection to 192.0.2.1 returned %v, expected EPERM", err)
+	if err := errors.Join(checkNoNetwork(syscall.EPERM), checkHidden("/etc/passwd", syscall.EPERM)); err != nil {
+		return err
 	}
 	unix, err := net.Dial("unixgram", "/var/run/syslog")
 	if err == nil {

@@ -45,7 +45,7 @@ func hostMCPAddress(server MCPServer) (string, error) {
 
 // isThisMachine reports whether a bob.toml URL's host names this machine.
 func isThisMachine(host string) bool {
-	return host == "localhost" || host == "127.0.0.1"
+	return strings.EqualFold(host, "localhost") || host == "127.0.0.1"
 }
 
 // hostMCPURL is where this machine reaches an MCP server: localhost becomes 127.0.0.1, which
@@ -55,8 +55,7 @@ func hostMCPURL(server MCPServer) string {
 	if err != nil {
 		return server.URL
 	}
-	switch endpoint.Hostname() {
-	case "localhost":
+	if isThisMachine(endpoint.Hostname()) {
 		if port := endpoint.Port(); port != "" {
 			endpoint.Host = net.JoinHostPort("127.0.0.1", port)
 		} else {
@@ -94,19 +93,17 @@ func (m *Manager) startHostMCPs(ctx context.Context, servers map[string]MCPServe
 		}
 		cmd := exec.Command(server.HostCommand[0], server.HostCommand[1:]...)
 		cmd.Stdout, cmd.Stderr = os.Stderr, os.Stderr
-		cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-		if err := cmd.Start(); err != nil {
-			return fmt.Errorf("start host MCP %s: %w", name, err)
-		}
 		process := &hostMCPProcess{name: name, cmd: cmd, done: make(chan struct{})}
-		m.hostMCPs = append(m.hostMCPs, process)
-		go func() {
-			process.err = cmd.Wait()
+		if err := startGroup(cmd, func(err error) {
+			process.err = err
 			// Reap foreground-command children immediately, not on a later Stop
 			// when the exited parent's process-group ID could have been reused.
 			process.groupErr = signalHostMCPGroup(cmd.Process.Pid, syscall.SIGKILL)
 			close(process.done)
-		}()
+		}); err != nil {
+			return fmt.Errorf("start host MCP %s: %w", name, err)
+		}
+		m.hostMCPs = append(m.hostMCPs, process)
 		ticker := time.NewTicker(100 * time.Millisecond)
 		err = func() error {
 			defer ticker.Stop()
@@ -214,7 +211,7 @@ func finishedHostMCPCleanup(parent context.Context, process *hostMCPProcess) err
 }
 
 func inspectHostMCPGroup(parent context.Context, pid int) (bool, error) {
-	ctx, cancel := context.WithTimeout(parent, 2*time.Second)
+	ctx, cancel := context.WithTimeout(parent, 10*time.Second)
 	defer cancel()
 	// The shared command runner isolates its process group from terminal
 	// interrupts and kills that group if the independent inspection times out.

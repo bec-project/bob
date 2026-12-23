@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func TestNodeVersionPreflight(t *testing.T) {
@@ -38,6 +39,19 @@ func TestNodeVersionPreflightReportsExecutionFailure(t *testing.T) {
 	}
 }
 
+func TestVersionPreflightNamesTheTimeLimit(t *testing.T) {
+	previous := versionTimeout
+	versionTimeout = 200 * time.Millisecond
+	t.Cleanup(func() { versionTimeout = previous })
+	node := filepath.Join(t.TempDir(), "node")
+	if err := os.WriteFile(node, []byte("#!/bin/sh\nexec /bin/sleep 30\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := validateNodeVersion(context.Background(), node); err == nil || !strings.Contains(err.Error(), "did not answer within 200ms") {
+		t.Fatalf("a Node.js that hangs is reported as %v", err)
+	}
+}
+
 func TestOpenCodeVersionMatchesTheTestedPolicy(t *testing.T) {
 	for _, version := range []string{pinnedOpenCodeVersion, "1.18.34", "1.18.36", "unexpected"} {
 		executable := filepath.Join(t.TempDir(), "opencode")
@@ -47,6 +61,40 @@ func TestOpenCodeVersionMatchesTheTestedPolicy(t *testing.T) {
 		err := validateOpenCodeVersion(context.Background(), executable)
 		if (err == nil) != (version == pinnedOpenCodeVersion) {
 			t.Fatalf("OpenCode %s: %v", version, err)
+		}
+	}
+}
+
+func TestSRTVersionMatchesTheCheckedSettings(t *testing.T) {
+	for manifest, want := range map[string]string{
+		`{"version":"` + pinnedSRTVersion + `"}`: "",
+		`{"version":"0.0.80"}`:                   `sandbox-runtime "0.0.80" at `,
+		`{"version":"0.0.82"}`:                   "install @anthropic-ai/sandbox-runtime@" + pinnedSRTVersion,
+		`{}`:                                     `sandbox-runtime "" at `,
+		`not JSON`:                               "check sandbox-runtime's version",
+		"":                                       "package.json",
+	} {
+		root := t.TempDir()
+		cli := filepath.Join(root, "sandbox-runtime", "dist", "cli.js")
+		if err := os.MkdirAll(filepath.Dir(cli), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(cli, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if manifest != "" {
+			if err := os.WriteFile(filepath.Join(root, "sandbox-runtime", "package.json"), []byte(manifest), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		link := filepath.Join(root, "srt") // As npm's node_modules/.bin/srt.
+		if err := os.Symlink(cli, link); err != nil {
+			t.Fatal(err)
+		}
+		for _, path := range []string{cli, link} {
+			if err := validateSRTVersion(path); (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+				t.Errorf("%s with the manifest %q: %v", path, manifest, err)
+			}
 		}
 	}
 }

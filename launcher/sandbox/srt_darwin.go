@@ -6,17 +6,22 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"syscall"
 )
 
 // On macOS, srt confines the sandbox with Seatbelt (sandbox-exec). The sandbox shares the host's
 // network: srt's profile lets it reach only srt's proxy ports, and with allowLocalBinding it may
-// also bind loopback ports and connect to any of them. OpenCode cannot serve on a Unix socket, so
-// on macOS it serves on a loopback port of this machine, and bob-manager forwards the app's way
-// in to it. That also lets the sandbox reach every other loopback port, such as a local Redis:
+// also listen on any address of the Mac and connect to every loopback port. OpenCode cannot serve
+// on a Unix socket, so on macOS it serves on a loopback port of this machine, and bob-manager
+// forwards the app's way in to it. That also lets the sandbox reach a local Redis, for example:
 // macOS is a development platform for bob, weaker than Linux.
 
 // maxSocketPath is the longest path macOS takes for a Unix socket.
 const maxSocketPath = 103
+
+// endWithManager does nothing: macOS has no signal for the end of a parent. The helper follows
+// bob-manager instead (endWithInput).
+func endWithManager(*syscall.SysProcAttr) {}
 
 // findBwrap finds nothing: srt needs no bubblewrap on macOS.
 func findBwrap() (string, error) { return "", nil }
@@ -32,9 +37,11 @@ func platformReadable(sandboxTools) []string {
 }
 
 // applyPlatformSettings lets OpenCode serve on a loopback port, the only way a server in srt's
-// macOS sandbox can be reached.
+// macOS sandbox can be reached. srt also lets every sandbox write to /tmp/claude, which bob's does
+// not need and other programs on the Mac may use.
 func applyPlatformSettings(settings *srtSettings, _ sandboxTools) {
 	settings.Network.AllowLocalBinding = true
+	settings.Filesystem.DenyWrite = append(settings.Filesystem.DenyWrite, "/tmp/claude", "/private/tmp/claude")
 }
 
 // thisMachineEndpoint is how OpenCode reaches a port of this machine: directly, on loopback,

@@ -26,7 +26,8 @@ bob-manager rejects any setting it does not know and names it.
   its own executable, as the RPM installs it), else `opencode` on the PATH. `sandbox.runtime` is
   sandbox-runtime's `dist/cli.js`, by default the copy installed with bob-manager. `sandbox.home`
   is the private storage root for sessions, cache, state and generated policy; it defaults to `$XDG_DATA_HOME/bob/home` (or
-  `~/.local/share/bob/home`), and a relative path resolves beside the config. Keep it on a local
+  `~/.local/share/bob/home`). Relative paths in these three count from the config's folder, and a
+  leading `~/` is the user's home directory. Keep `sandbox.home` on a local
   filesystem with mode 0700, not NFS: sessions live in SQLite. Its path may be at most 61 bytes long
   (57 on macOS), since sandbox-runtime makes Unix sockets in `.cache/tmp` under it; bob-manager
   refuses a longer one.
@@ -45,7 +46,10 @@ bob-manager rejects any setting it does not know and names it.
   OpenCode configuration ([`opencode.json`](opencode.json), built into bob-manager) through
   `OPENCODE_CONFIG_CONTENT`, keyed by `provider.model`. Negative values are rejected.
 - **MCP:** use named tables such as `[mcp.bec_mcp]`; their keys become OpenCode server
-  names. Set `mcp.<name>.url` to an HTTP(S) MCP endpoint; the sandbox reaches it through
+  names and the start of their tools' names (`bec_mcp_<tool>`), so they can only have letters,
+  digits, `-` and `_`. Bob refuses `plan`, `doom`, `external` and `workflow`: allowing such a
+  server's tools would also allow a permission of OpenCode's own, such as `plan_enter`.
+  Set `mcp.<name>.url` to an HTTP(S) MCP endpoint; the sandbox reaches it through
   bob-manager, like the provider. Only HTTP(S) MCP servers are supported; remote OAuth is
   disabled.
   To launch a host HTTP MCP server automatically, set `host_command` (an argument array)
@@ -67,8 +71,9 @@ bob-manager rejects any setting it does not know and names it.
   such as `bec`; it requires `url`). Connection JSON's `mcpServers` maps every server to
   `{"url", "plugin"}`, where `url` is how this machine reaches it: `localhost` becomes
   `127.0.0.1`.
-- **Access:** OpenCode serves its API (`serve`) on `127.0.0.1:4096` in the sandbox with a
-  generated password; bob-manager forwards a generated port on `sandbox.bind_address` to it.
+- **Access:** OpenCode serves its API (`serve`) on `127.0.0.1:4096` in the sandbox (on macOS on a
+  free loopback port of the Mac) with a generated password; bob-manager forwards a generated port
+  on `sandbox.bind_address` to it.
   bob's GUI is its user interface. The default bind address is `127.0.0.1`. An explicit remote
   bind needs protected TLS ingress. The connection names `127.0.0.1` when bob listens on every
   interface; remote clients must use the host's reachable address instead.
@@ -91,7 +96,7 @@ isolated environment in which the helper and OpenCode run.
 | [`main.go`](../cmd/bob-manager/main.go) | Load configuration, parse arguments, handle signals, and dispatch to the locator, `--broker`, or `--sandbox-helper` mode. |
 | [`broker.go`](../cmd/bob-manager/broker.go) | Hold the per-user lock, serve `broker.sock`, track client leases, and decide when to start or stop the shared backend. |
 | [`sandbox.Manager`](manager.go) | Own backend resources: validate and prepare policy, start host MCP servers and srt, check readiness and policy, and clean up processes and tunnels. Its `Start`, `Check`, and `Stop` calls are serialized by the broker. |
-| [`RunSandboxHelper`](tunnel.go) | Run inside the sandbox, accept the inherited Unix listener, forward connections to sandbox-local OpenCode, and launch and wait for OpenCode. |
+| [`RunSandboxHelper`](tunnel.go) | Run inside the sandbox, check its confinement, and launch and wait for OpenCode. On Linux, also accept the inherited Unix listener and forward connections to sandbox-local OpenCode; on macOS, end OpenCode with bob-manager. |
 
 Startup and shutdown follow this sequence:
 
@@ -99,8 +104,8 @@ Startup and shutdown follow this sequence:
    path. This probe does not acquire a lease or start OpenCode.
 2. The client connects to `broker.sock` and sends a lease request. The first request starts
    `Manager.Start`; other clients wait for the same result.
-3. The manager starts configured host MCP processes, prepares the policy and incoming tunnel,
-   and launches srt. The sandbox helper launches OpenCode. The manager waits for authenticated
+3. The manager locks `sandbox.home`, starts configured host MCP processes, prepares the policy
+   and incoming tunnel, and launches srt. The sandbox helper launches OpenCode. The manager waits for authenticated
    readiness and verifies OpenCode's effective configuration and permissions.
 4. The broker replies with connection details. The client keeps the broker connection open as
    its lease and sends OpenCode requests through the returned HTTP endpoint.
@@ -111,9 +116,10 @@ Startup and shutdown follow this sequence:
    the temporary run directory, and stops its managed host MCP processes. Persistent sessions
    remain. Unresolved host MCP processes remain recorded for a cleanup retry.
 
-The incoming API path is client HTTP → host TCP listener → `server.sock` → sandbox helper →
-OpenCode at sandbox-local `127.0.0.1:4096`. The manager creates `server.sock` and passes its
-listening descriptor into the sandbox as stdin. The broker connection carries lifecycle JSON;
+On Linux, the incoming API path is client HTTP → host TCP listener → `server.sock` → sandbox
+helper → OpenCode at sandbox-local `127.0.0.1:4096`. The manager creates `server.sock` and passes
+its listening descriptor into the sandbox as stdin. On macOS it is client HTTP → host TCP listener
+→ OpenCode at a loopback port of the Mac. The broker connection carries lifecycle JSON;
 it does not carry OpenCode API traffic. Outgoing provider and MCP traffic uses srt's proxies
 (see [Network policy](#network-policy)).
 
@@ -129,7 +135,8 @@ which makes sure the broker runs, starting a detached one with this bob.toml whe
 and prints one JSON line, `{"socket": "<path>"}`. The client then connects to that socket, sends
 one JSON line `{"consumer": "<name>", "pid": <pid>, "config": "<absolute bob.toml>"}` and reads
 one line back once bob is up: `{"connection": {...}, "config": "...", "consumers": <n>}` or
-`{"error": "..."}`. bob is up once OpenCode answers `/global/health` for its generated
+`{"error": "..."}`. An error with `"retry": true` only says that this broker was just stopping:
+the client starts over with the command above. bob is up once OpenCode answers `/global/health` for its generated
 password. A bob that is already running keeps its own configuration; the reply's
 `config` names it; a client that wants another bob.toml first sends `{"stop": true, "reason":
 "<text>"}`, which stops bob for every client and ends the broker, and then joins again. The
@@ -138,7 +145,7 @@ the lease too. The broker starts bob for the first client and, once the last lea
 for `--linger` (default 90 s, so reopening a GUI keeps bob), stops it the usual way and exits.
 A broker that no client joins exits without starting bob. While bob runs, the broker checks every
 5 seconds that its sandbox and its host MCP servers still run. Once the sandbox exited (OpenCode
-quit or was killed) or a host MCP server exited, the broker closes every lease, cleans up and
+or srt quit or was killed) or a host MCP server exited, the broker closes every lease, cleans up and
 exits; every client that holds bob first gets `{"stopped": "<why>"}`, so it learns that bob
 stopped and the next one starts a new bob. Clients that only use a running bob, such as
 background services, should connect to the socket and not start a broker.
@@ -146,6 +153,12 @@ background services, should connect to the socket and not start a broker.
 Stopping bob sends SIGTERM to the sandbox's process group and SIGKILL after 10 seconds, removes
 the launch's run directory, and stops its host MCP servers; sessions stay in the home folder. In
 the connection JSON, `name` names the launch (`bob-<uid>-<hex>`) and `runtime` is `srt`.
+
+The sandbox also ends when the broker is killed or crashes: nobody could stop the agent then, and
+it would go on calling MCP tools. On Linux the kernel signals srt and the host MCP servers
+(`PR_SET_PDEATHSIG`). macOS has no such signal: the helper ends OpenCode when its standard input,
+a pipe from bob-manager, closes, and host MCP servers have to be stopped by hand. Only the
+launch's run directory stays behind.
 
 The broker is the same executable run with `--broker`, detached in its own session so closing the
 client that started it does not reach it. Its socket, lock and log (`broker.log`) live in a
@@ -155,7 +168,9 @@ owner. A lock file ensures one broker per user; a broker that finds the lock tak
 OpenCode's output goes to the broker's log as well.
 
 OpenCode's persistent storage is under `sandbox.home`, by default `$XDG_DATA_HOME/bob/home`,
-so every bob of a user keeps the same sessions.
+so every bob of a user keeps the same sessions. It serves one bob at a time: while one runs, a
+second one, from a login with another runtime directory or on another machine that shares the
+folder, does not start and says where the first one runs (from `.bob.lock` in `sandbox.home`).
 
 ## Runtime requirements
 
@@ -169,12 +184,14 @@ srt needs:
 - Node.js 22.12 or later on bob-manager's PATH, which srt runs on (RHEL 9 AppStream module
   stream `nodejs:22`: `dnf module enable nodejs:22`);
 - `socat` (RHEL 9 AppStream) for srt's proxy bridges, and `bash`;
-- srt itself and `rg` (ripgrep), which srt scans the working directory with. The desktop app's
-  RPM installs both beside bob-manager (`lib/sandbox-runtime`, `libexec/rg`); elsewhere set
-  `sandbox.runtime` to srt's `dist/cli.js` and put `rg` on the PATH;
+- srt 0.0.81 (`npm install @anthropic-ai/sandbox-runtime@0.0.81`) and `rg` (ripgrep), which srt
+  scans the working directory with. The desktop app's RPM installs both beside bob-manager
+  (`lib/sandbox-runtime`, `libexec/rg`); elsewhere set `sandbox.runtime` to srt's `dist/cli.js`
+  and put `rg` on the PATH;
 - OpenCode 1.18.35, a glibc build. The RPM installs it beside bob-manager. Bob checks the selected
-  OpenCode release and Node.js version before executing the runtime; upgrading OpenCode requires
-  validating its configuration-discovery protections again.
+  OpenCode and srt releases and the Node.js version before executing the runtime. Upgrading
+  OpenCode requires validating its configuration-discovery protections again; upgrading srt
+  requires reviewing whether bob's settings still isolate as much, with the real sandbox tests.
 - srt's executable `vendor/seccomp/<architecture>/apply-seccomp`, matching the machine. Bob
   requires this helper explicitly and never accepts srt's missing-helper fallback.
 
@@ -185,16 +202,16 @@ srt's `dist/cli.js`. macOS is weaker than Linux, so use it for development only:
 
 - The sandbox shares the Mac's network. OpenCode cannot serve on a Unix socket, so it serves on a
   loopback port, which needs srt's `allowLocalBinding`. That also lets the sandbox connect to every
-  loopback port of the Mac, a local Redis included; other hosts are still reached only through
-  srt's proxy.
+  loopback port of the Mac, a local Redis included, and listen on any address of the Mac, where
+  other machines can connect; other hosts are still reached only through srt's proxy.
 - `localhost` and `127.0.0.1` in bob.toml are reached directly on loopback, so a local MCP server
   sees `Host: 127.0.0.1:<port>` and needs no `--allowed-hosts`.
 - The helper changes `localhost` in srt's proxy URLs to `127.0.0.1` before starting OpenCode:
   hostname lookup can fail inside Seatbelt. The proxy ports, credentials and srt's `NO_PROXY`
   rules stay the same.
 - Seatbelt shows no status a process could read: before OpenCode starts, the helper checks that a
-  connection to another host, a Unix socket connection and a write outside the sandbox's folders
-  are refused.
+  connection to another host, a Unix socket connection, and reading and writing outside the
+  sandbox's folders are refused.
 
 No kernel module, `NET_ADMIN` capability or root access is needed.
 
@@ -215,6 +232,9 @@ srt (`--die-with-parent`, `--new-session`); with `denyRead: ["/"]` every top-lev
 - only `sandbox.home/.local/share`, `.cache`, and `.local/state` for persistent data, plus
   `sandbox.home/.opencode-policy` for generated read-only configuration and working directory.
 
+srt also binds the host's `/tmp/claude`, where it exists, writable into every sandbox, even over
+`denyRead`. bob names it in `credentials.files`, which srt leaves hidden.
+
 Only the three data/cache/state directories are writable. The parent `sandbox.home` is not
 exposed, so legacy `.config` and `.opencode` trees are invisible. Data directories cannot be
 symlinks into unrelated host storage. Before each launch, bob recreates only the generated
@@ -230,9 +250,10 @@ XDG data/cache/state keep their previous locations. `TMPDIR` and `CLAUDE_CODE_TM
 source browsing stays behind MCP, including when resuming an old chat.
 
 Before OpenCode executes, bob's helper requires active filtering and `NoNewPrivs`, then runs
-safe syscall probes in a disposable subprocess. Unix and VSOCK sockets, io_uring, new user and
-mount namespaces, joining namespaces, and mount operations must be denied with the expected
-errors. A filter count alone is not accepted. Missing protection aborts startup and normal
+safe probes in a disposable subprocess. Unix and VSOCK sockets, io_uring, new user and mount
+namespaces, joining namespaces, and mount operations must be denied with the expected errors,
+another host must be unreachable, and the host's `/etc/passwd` and `/tmp/claude` must not be
+there. A filter count alone is not accepted. Missing protection aborts startup and normal
 manager cleanup removes its processes and run directory. The kernel keyring, BPF, perf and the
 like retain the restrictions that apply to any program of the user.
 
@@ -248,8 +269,9 @@ rules `"*": "deny"` and `"<server>_*": "allow"` for each MCP server, so OpenCode
 offer the model its shell, file, search, web or task tools. Project configuration and unapproved
 plugins are disabled, and the read-only policy home prevents discovery of persisted agents,
 tools or plugins. Stored provider authentication cannot introduce remote configuration. Before
-returning a connection to any client, bob also checks OpenCode's effective configuration and
-every agent's native-tool permissions; unexpected policy overrides fail startup. Existing session
+returning a connection to any client, bob also checks OpenCode's effective configuration, and
+that every agent's rules end by denying everything but the MCP servers' tools, whatever tools
+OpenCode has; unexpected policy overrides fail startup. Existing session
 permissions are also inspected through the supported global session API. Legacy native-tool grants
 are overridden with a final deny-all/MCP-only ruleset, preserving messages and titles; repeated
 starts do not append duplicate rules. A session rooted inside writable cache/data/state is refused.
@@ -268,19 +290,24 @@ each endpoint's host and port from bob.toml (`ai.example:443`). Before dialling 
 resolves it and refuses loopback, link-local (including cloud metadata), unspecified, multicast
 and broadcast addresses and this host's own addresses.
 
-In bob.toml, `localhost` and `127.0.0.1` mean this machine. srt's `NO_PROXY` sends `localhost`,
-`127.0.0.1` and private networks past the proxy into the sandbox's own loopback, where nothing
-listens, so OpenCode reaches such an endpoint as
+In bob.toml, `localhost` and `127.0.0.1` mean this machine; its own host name does not work, since
+srt refuses this host's addresses. Any other host needs its full name, with the domain, which srt's
+list requires: bob-manager refuses short names, and other names for loopback, before it starts
+anything. An address works too, also one of a private network: srt's `NO_PROXY` lists those as
+ranges, which OpenCode's runtime ignores.
+
+On Linux, `NO_PROXY` sends `localhost` and `127.0.0.1` past the proxy into the sandbox's own
+loopback, where nothing listens, so OpenCode reaches this machine as
 `localhost4.localdomain4:<port>`, which RHEL's `/etc/hosts` maps to 127.0.0.1 alone. bob-manager
 allows that name and `127.0.0.1:<port>`; srt's proxy resolves the name on the host and lets the
 loopback address through because the literal is on the list (srt's README, "Resolved-address
 check"). The MCP server sees that name in the `Host` header, so it must accept it, for the BEC
 MCP server with `--allowed-hosts localhost4.localdomain4:<port>`.
 
-srt has no way in: nothing outside its sandbox can reach a server inside. bob-manager listens on
-a Unix socket in the run directory and hands that listening socket to srt as standard input,
-which srt passes on to the command it runs. The helper accepts on it and pipes each connection to
-OpenCode on the sandbox's own `127.0.0.1:4096`; srt's filter refuses creating Unix sockets, not
+On Linux, srt has no way in: nothing outside its sandbox can reach a server inside. bob-manager
+listens on a Unix socket in the run directory and hands that listening socket to srt as standard
+input, which srt passes on to the command it runs. The helper accepts on it and pipes each connection
+to OpenCode on the sandbox's own `127.0.0.1:4096`; srt's filter refuses creating Unix sockets, not
 accepting on an inherited one (its README: "Unix Socket Restrictions"). bob-manager forwards a
 TCP listener on `sandbox.bind_address` to that socket. Only the Unix socket goes in: a TCP socket
 made outside belongs to the host's network, and code in the sandbox that got hold of it could
@@ -354,7 +381,8 @@ BOB_SANDBOX_TEST_SRT=/path/to/sandbox-runtime/dist/cli.js \
 
 On macOS, use the same environment variables with `python3 ci/sandbox_macos_test.py -v`.
 That suite checks real Seatbelt startup, MCP-only chat, restart and session resumption with
-poisoned legacy configuration. It also runs the sandbox helper against a synthetic proxy to
+poisoned legacy configuration, and that no process outlives a killed bob-manager or srt, as the
+Linux suite does. It also runs the sandbox helper against a synthetic proxy to
 check that outgoing requests work without resolving `localhost`. Cleanup tracks test-owned
 descendants on macOS, including children in separate process groups. The missing-seccomp-helper
 check is Linux-only and skipped.

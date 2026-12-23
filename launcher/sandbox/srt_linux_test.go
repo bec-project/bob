@@ -2,6 +2,7 @@ package sandbox
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"os"
 	"path/filepath"
@@ -57,6 +58,18 @@ func TestSRTEndpointsAllowEachHostAndPort(t *testing.T) {
 	lookupHost = func(string) ([]string, error) { return []string{"127.0.0.1", "::1"}, nil }
 	if _, _, err := getSRTEndpoints([]string{"http://localhost:8020/mcp"}); err == nil {
 		t.Fatal("accepted a loopback name that also resolves to ::1")
+	}
+}
+
+func TestSRTSettingsHideTheSharedFolder(t *testing.T) {
+	var settings srtSettings
+	applyPlatformSettings(&settings, sandboxTools{})
+	encoded, err := json.Marshal(settings)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(encoded), `"credentials":{"files":[{"path":"/tmp/claude","mode":"deny"}]}`) {
+		t.Fatalf("the sandbox would share /tmp/claude with the host: %s", encoded)
 	}
 }
 
