@@ -9,7 +9,7 @@ class SandboxPackageTest(unittest.TestCase):
     def test_packaged_opencode_matches_the_policy_version(self):
         root = Path(__file__).resolve().parents[1]
         runtime = (root / "launcher" / "sandbox" / "sandbox_tools.go").read_text()
-        supported = re.search(r'^const pinnedOpenCodeVersion = "([0-9.]+)"$', runtime, re.MULTILINE)
+        supported = re.search(r'^\s*pinnedOpenCodeVersion\s*= "([0-9.]+)"$', runtime, re.MULTILINE)
         self.assertIsNotNone(supported, "runtime must pin its tested OpenCode policy")
         for script in ("build_qt_rpm.sh", "build_qt_macos.sh"):
             with self.subTest(script):
