@@ -88,7 +88,7 @@ func TestSeccompPreflightRejectsNonExecutableAndInvalidHelpers(t *testing.T) {
 
 func TestHostFilesAreNotHiddenFromAnOrdinaryProcess(t *testing.T) {
 	for _, want := range []syscall.Errno{syscall.EPERM, syscall.ENOENT} {
-		if err := checkHostFilesHidden(want); err == nil || !strings.Contains(err.Error(), "/etc/passwd") {
+		if err := checkHidden("/etc/passwd", want); err == nil || !strings.Contains(err.Error(), "/etc/passwd") {
 			t.Errorf("host files count as hidden with %s: %v", want, err)
 		}
 	}

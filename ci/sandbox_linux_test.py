@@ -347,6 +347,11 @@ class LinuxSandboxTests(unittest.TestCase):
             (directory / "plugins").mkdir()
             (directory / "plugins/poison.js").write_text(plugin.read_text())
         (self.workspace / "opencode.json").write_text(poison)
+        # sandbox-runtime opens this folder to every sandbox; bob's start check refuses that.
+        shared = Path("/tmp/claude")
+        if not shared.exists():
+            shared.mkdir(mode=0o700)
+            self.addCleanup(shared.rmdir)
         reply = self.start()
         self.assertIn("connection", reply, f"sandbox startup failed: {reply}\n{self.output()}")
         connection = reply["connection"]

@@ -45,7 +45,8 @@ func verifySandboxConfinement() error {
 // socket, io_uring, unshare(CLONE_NEWUSER) and setns show that SRT's filter is active: without
 // it they fail differently or succeed. mount, umount2, pivot_root and unshare(CLONE_NEWNS) fail
 // with EPERM for an unprivileged process anyway; they only confirm that nothing grants them.
-// The last two show that bubblewrap leaves out the machine's network and its files.
+// The last three show that bubblewrap leaves out the machine's network and its files, also
+// /tmp/claude, which srt opens to every sandbox by default.
 func runConfinementProbe() error {
 	var setns uintptr
 	switch runtime.GOARCH {
@@ -94,7 +95,11 @@ func runConfinementProbe() error {
 			return err
 		}
 	}
-	return errors.Join(checkNoNetwork(syscall.ENETUNREACH), checkHostFilesHidden(syscall.ENOENT))
+	return errors.Join(
+		checkNoNetwork(syscall.ENETUNREACH),
+		checkHidden("/etc/passwd", syscall.ENOENT),
+		checkHidden("/tmp/claude", syscall.ENOENT),
+	)
 }
 
 func requireProbeErrno(operation string, got, want syscall.Errno) error {

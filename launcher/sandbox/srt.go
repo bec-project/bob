@@ -58,11 +58,22 @@ type srtSettings struct {
 	Ripgrep   struct {
 		Command string `json:"command"`
 	} `json:"ripgrep"`
+	Credentials *srtCredentials `json:"credentials,omitempty"`
 }
 
 // srtSeccomp names srt's seccomp helper (Linux only).
 type srtSeccomp struct {
 	ApplyPath string `json:"applyPath"`
+}
+
+// srtCredentials lists paths that srt hides and, other than those in denyRead, never opens again.
+type srtCredentials struct {
+	Files []srtCredentialFile `json:"files"`
+}
+
+type srtCredentialFile struct {
+	Path string `json:"path"`
+	Mode string `json:"mode"`
 }
 
 // sandboxPath is the sandbox's PATH: the folders of the programs srt runs in it, then the

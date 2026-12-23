@@ -64,15 +64,15 @@ func checkNoNetwork(want syscall.Errno) error {
 	return nil
 }
 
-// checkHostFilesHidden makes sure srt hides the host's files: reading one that every host has, and
-// that everyone may read there, must fail with want.
-func checkHostFilesHidden(want syscall.Errno) error {
-	file, err := os.Open("/etc/passwd")
+// checkHidden makes sure srt hides path, which everyone may read on the host: opening it must fail
+// with want.
+func checkHidden(path string, want syscall.Errno) error {
+	file, err := os.Open(path)
 	if err == nil {
 		file.Close()
 	}
 	if !errors.Is(err, want) {
-		return fmt.Errorf("reading /etc/passwd returned %v, expected %s", err, want)
+		return fmt.Errorf("opening %s returned %v, expected %s", path, err, want)
 	}
 	return nil
 }

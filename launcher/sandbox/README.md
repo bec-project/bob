@@ -232,6 +232,9 @@ srt (`--die-with-parent`, `--new-session`); with `denyRead: ["/"]` every top-lev
 - only `sandbox.home/.local/share`, `.cache`, and `.local/state` for persistent data, plus
   `sandbox.home/.opencode-policy` for generated read-only configuration and working directory.
 
+srt also binds the host's `/tmp/claude`, where it exists, writable into every sandbox, even over
+`denyRead`. bob names it in `credentials.files`, which srt leaves hidden.
+
 Only the three data/cache/state directories are writable. The parent `sandbox.home` is not
 exposed, so legacy `.config` and `.opencode` trees are invisible. Data directories cannot be
 symlinks into unrelated host storage. Before each launch, bob recreates only the generated
@@ -249,8 +252,8 @@ source browsing stays behind MCP, including when resuming an old chat.
 Before OpenCode executes, bob's helper requires active filtering and `NoNewPrivs`, then runs
 safe probes in a disposable subprocess. Unix and VSOCK sockets, io_uring, new user and mount
 namespaces, joining namespaces, and mount operations must be denied with the expected errors,
-another host must be unreachable, and the host's `/etc/passwd` must not be there. A filter count
-alone is not accepted. Missing protection aborts startup and normal
+another host must be unreachable, and the host's `/etc/passwd` and `/tmp/claude` must not be
+there. A filter count alone is not accepted. Missing protection aborts startup and normal
 manager cleanup removes its processes and run directory. The kernel keyring, BPF, perf and the
 like retain the restrictions that apply to any program of the user.
 

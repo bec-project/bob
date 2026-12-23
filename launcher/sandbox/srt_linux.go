@@ -52,11 +52,14 @@ func platformReadable(tools sandboxTools) []string {
 	return []string{"/usr/lib64", "/usr/lib", filepath.Join(srtPackage, "vendor", "seccomp"), "/etc/pki", "/etc/ssl", "/etc/hosts"}
 }
 
-// applyPlatformSettings names the programs srt runs on Linux.
+// applyPlatformSettings names the programs srt runs on Linux and hides the host's /tmp/claude.
+// srt binds that folder writable into every sandbox, also over denyRead, but not over a credential.
+// bob's sandbox does not need it, and other programs and users of the machine may use it.
 func applyPlatformSettings(settings *srtSettings, tools sandboxTools) {
 	settings.BwrapPath = tools.bwrap
 	settings.SocatPath = tools.socat
 	settings.Seccomp = &srtSeccomp{ApplyPath: tools.applySeccomp}
+	settings.Credentials = &srtCredentials{Files: []srtCredentialFile{{Path: "/tmp/claude", Mode: "deny"}}}
 }
 
 // thisMachineEndpoint is how OpenCode reaches a port of this machine: as hostLoopbackName

@@ -22,7 +22,7 @@ func verifySandboxConfinement() error {
 // runConfinementProbe requires srt's macOS profile: no network but srt's proxies and loopback,
 // no Unix socket connections, and neither reads nor writes outside the sandbox's own folders.
 func runConfinementProbe() error {
-	if err := errors.Join(checkNoNetwork(syscall.EPERM), checkHostFilesHidden(syscall.EPERM)); err != nil {
+	if err := errors.Join(checkNoNetwork(syscall.EPERM), checkHidden("/etc/passwd", syscall.EPERM)); err != nil {
 		return err
 	}
 	unix, err := net.Dial("unixgram", "/var/run/syslog")
