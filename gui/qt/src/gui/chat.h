@@ -272,8 +272,9 @@ private:
     QString m_draft;
     // Drafts that are on their way to OpenCode
     QStringList m_sending;
-    // What the last undo put at the end of the draft, until the user changes it
+    // What the last undo put at the end of the draft, until the user changes it, and its chat
     QString m_undone;
+    QString m_undoneIn;
     QVariantMap m_notice;
     QVariantMap m_usage;
     QHash<QString, bool> m_expanded;

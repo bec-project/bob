@@ -269,6 +269,33 @@ private slots:
         QCOMPARE(m_chat->draft(), QString());
     }
 
+    void keepsAnUndonePromptWhenAnotherChatsRedoEnds()
+    {
+        m_server->answers.insert(QStringLiteral("GET /session"), QJsonArray{session("ses_1", 2), session("ses_2", 1)});
+        m_server->answers.insert(QStringLiteral("GET /session/ses_1/message"), QJsonArray{prompt("msg_1", "read samx")});
+        m_server->answers.insert(QStringLiteral("GET /session/ses_2/message"), QJsonArray{prompt("msg_2", "read samy")});
+        const QString unrevert = QStringLiteral("POST /session/ses_1/unrevert");
+        m_server->answers.insert(QStringLiteral("POST /session/ses_1/revert"), session("ses_1", 3, "msg_1"));
+        m_server->answers.insert(QStringLiteral("POST /session/ses_2/revert"), session("ses_2", 3, "msg_2"));
+        m_server->answers.insert(unrevert, session("ses_1", 4));
+        m_server->held.insert(unrevert);
+        connectChat();
+        m_chat->revert(QStringLiteral("msg_1"));
+        QTRY_COMPARE(m_chat->draft(), QStringLiteral("read samx"));
+        m_chat->unrevert();
+        m_chat->selectSession(QStringLiteral("ses_2"));
+        QTRY_COMPARE(m_chat->data().messages.value("ses_2").size(), 1);
+        m_chat->revert(QStringLiteral("msg_2"));
+        QTRY_COMPARE(m_chat->draft(), QStringLiteral("read samy"));
+        QTRY_COMPARE(m_server->requests.count(unrevert), 1);
+
+        QSignalSpy focus(m_chat.get(), &Chat::composeRequested);
+        m_server->release(unrevert);
+        QTRY_VERIFY(!m_chat->data().sessions.value("ses_1").contains("revert"));
+        QCOMPARE(m_chat->draft(), QStringLiteral("read samy"));
+        QCOMPARE(focus.size(), 0);
+    }
+
     void marksWhatAnotherWindowUndid()
     {
         const QJsonObject patch{{"info", QJsonObject{{"id", "msg_2"}, {"sessionID", "ses_1"}, {"role", "assistant"}, {"parentID", "msg_1"}}},

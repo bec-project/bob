@@ -836,6 +836,7 @@ void Chat::revert(const QString &messageID)
             takeOutUndone();
             insertPrompt(promptText(entry));
             m_undone = promptText(entry);
+            m_undoneIn = sessionID;
             break;
         }
     });
@@ -843,15 +844,18 @@ void Chat::revert(const QString &messageID)
 
 void Chat::unrevert()
 {
-    if (m_currentId.isEmpty())
+    const QString sessionID = m_currentId;
+    if (sessionID.isEmpty())
         return;
-    m_client->unrevert(m_currentId, [this](const std::optional<ApiError> &error) {
+    m_client->unrevert(sessionID, [this, sessionID](const std::optional<ApiError> &error) {
         if (error) {
             fail(*error);
             return;
         }
-        takeOutUndone();
-        emit composeRequested();
+        if (sessionID == m_undoneIn)
+            takeOutUndone();
+        if (sessionID == m_currentId)
+            emit composeRequested();
     });
 }
 
