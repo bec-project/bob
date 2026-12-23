@@ -1,72 +1,19 @@
 // The lease on bob, against fake bob-manager scripts and a fake broker on a Unix socket.
 
 #include "bobsession.h"
+#include "fakebroker.h"
 
 #include <QElapsedTimer>
-#include <QFile>
-#include <QFileInfo>
-#include <QJsonDocument>
-#include <QLocalServer>
-#include <QLocalSocket>
 #include <QSignalSpy>
 #include <QTemporaryDir>
-#include <QTest>
 
+#include <memory>
 #include <signal.h>
 
 namespace {
 
 const QByteArray up =
     R"({"connection":{"url":"http://127.0.0.1:1","password":"p","name":"fake-1"},"config":"CONFIG","consumers":1})";
-
-// A broker that answers every client with `reply` (CONFIG replaced by `config`), or never answers
-// when `reply` is empty, and records the hellos and ended leases it saw.
-class FakeBroker : public QObject
-{
-public:
-    FakeBroker(const QString &path, const QByteArray &reply, const QString &config)
-        : m_reply(QByteArray(reply).replace("CONFIG", config.toUtf8()))
-    {
-        QLocalServer::removeServer(path);
-        QVERIFY(m_server.listen(path));
-        connect(&m_server, &QLocalServer::newConnection, this, [this] {
-            while (QLocalSocket *client = m_server.nextPendingConnection()) {
-                m_clients << client;
-                connect(client, &QLocalSocket::readyRead, this, [this, client] {
-                    while (client->canReadLine()) {
-                        hellos << client->readLine();
-                        if (closeFirst && hellos.size() == 1) {
-                            client->write(refusal);
-                            client->disconnectFromServer();
-                            return;
-                        }
-                        if (!m_reply.isEmpty())
-                            client->write(m_reply + '\n');
-                    }
-                });
-                connect(client, &QLocalSocket::disconnected, this, [this] { ++ended; });
-            }
-        });
-    }
-
-    // Closes every lease, as a broker does when bob stops.
-    void closeAll()
-    {
-        for (QLocalSocket *client : std::as_const(m_clients))
-            client->disconnectFromServer();
-    }
-
-    QList<QByteArray> hellos;
-    int ended = 0;
-    // Closes the first client's connection, telling it `refusal` when there is one
-    bool closeFirst = false;
-    QByteArray refusal;
-
-private:
-    QLocalServer m_server;
-    QByteArray m_reply;
-    QList<QLocalSocket *> m_clients;
-};
 
 }  // namespace
 
@@ -89,13 +36,6 @@ private:
         file.close();
         file.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
         return path;
-    }
-
-    // A stand-in for bob-manager that prints the socket of a broker the test runs.
-    QString printingSocket(const QString &socket)
-    {
-        return fakeBob(QStringLiteral("bob-%1").arg(QFileInfo(socket).baseName()),
-                       QStringLiteral("#!/bin/sh\necho '{\"socket\":\"%1\"}'\n").arg(socket).toUtf8());
     }
 
 private slots:
@@ -174,6 +114,23 @@ private slots:
         QTRY_COMPARE(session.status().state, BobStatus::Joined);
         QCOMPARE(session.status().config, m_config);
         QCOMPARE(session.status().runningConfig, QStringLiteral("/elsewhere/bob.toml"));
+        QVERIFY(session.status().runsOtherConfig());
+        session.leave();
+    }
+
+    void takesTwoPathsToOneConfigForTheSame()
+    {
+        // the broker reports the path its first client used
+        const QString link = m_dir.filePath(QStringLiteral("link.toml"));
+        QVERIFY(QFile::link(m_config, link));
+        const QString socket = m_dir.filePath(QStringLiteral("link.sock"));
+        FakeBroker broker(socket, up, m_config);
+        BobSession session;
+        session.join(printingSocket(socket), link);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(session.status().runningConfig, m_config);
+        QVERIFY(!session.status().runsOtherConfig());
+        QCOMPARE(session.status().toVariant().value("otherConfig"), QVariant(false));
         session.leave();
     }
 
@@ -335,6 +292,79 @@ private slots:
         QTRY_COMPARE(broker.ended, 1);
     }
 
+    void reportsWhyTheBrokerEndedTheLease()
+    {
+        const QString socket = m_dir.filePath(QStringLiteral("reason.sock"));
+        FakeBroker broker(socket, up, m_config);
+        BobSession session;
+        session.join(printingSocket(socket), m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(session.status().consumers, 1);
+        broker.closeAll(QStringLiteral("bob stopped: its sandbox exited"));
+        QTRY_COMPARE(session.status().state, BobStatus::Lost);
+        QCOMPARE(session.status().reason, QStringLiteral("bob stopped: its sandbox exited"));
+    }
+
+    void joiningAgainWithAnotherConfigShowsTheMismatch()
+    {
+        const QString socket = m_dir.filePath(QStringLiteral("mismatch.sock"));
+        const QString other = m_dir.filePath(QStringLiteral("other.toml"));
+        QVERIFY(QFile(other).open(QIODevice::WriteOnly));
+        FakeBroker broker(socket, up, m_config);
+        BobSession session;
+        const QString binary = printingSocket(socket);
+        session.join(binary, m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QSignalSpy changes(&session, &BobSession::statusChanged);
+        session.join(binary, other);
+        // the window hears about it, and the lease stays the one
+        QCOMPARE(changes.size(), 1);
+        QCOMPARE(session.status().config, other);
+        QCOMPARE(session.status().runningConfig, m_config);
+        QTest::qWait(200);
+        QCOMPARE(broker.hellos.size(), 1);
+        session.leave();
+    }
+
+    void restartingStopsTheBrokerAndJoinsANewBob()
+    {
+        const QString socket = m_dir.filePath(QStringLiteral("restart.sock"));
+        const QString other = m_dir.filePath(QStringLiteral("other.toml"));
+        QVERIFY(QFile(other).open(QIODevice::WriteOnly));
+        const QString binary = printingSocket(socket);
+        // the first broker runs bob with bob.toml; once it has gone, a second one runs other.toml
+        FakeBroker first(socket, up, m_config);
+        std::unique_ptr<FakeBroker> second;
+        first.afterStop = [&] { second = std::make_unique<FakeBroker>(socket, up, other); };
+        BobSession session;
+        session.join(binary, m_config);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+
+        session.restart(binary, other, QStringLiteral("another app restarted bob with other.toml"));
+        QCOMPARE(session.status().state, BobStatus::Joining);
+        QTRY_COMPARE(session.status().state, BobStatus::Joined);
+        QCOMPARE(first.stops, QStringList{"another app restarted bob with other.toml"});
+        QVERIFY(second);
+        QCOMPARE(second->hellos.size(), 1);
+        QVERIFY(second->hellos.first().contains("other.toml"));
+        QCOMPARE(session.status().config, other);
+        QCOMPARE(session.status().runningConfig, other);
+        session.leave();
+    }
+
+
+    void givesUpOnABrokerThatDoesNotStop()
+    {
+        const QString socket = m_dir.filePath(QStringLiteral("stubborn.sock"));
+        FakeBroker broker(socket, up, m_config);
+        broker.ignoreStop = true;
+        BobSession session;
+        session.setStopTimeout(300);
+        session.restart(printingSocket(socket), m_config, QStringLiteral("why"));
+        QTRY_COMPARE(session.status().state, BobStatus::Idle);
+        QCOMPARE(session.status().error, QStringLiteral("bob's broker did not stop"));
+    }
+
     void describesTheStatusLikeTheTauriApp()
     {
         BobStatus joined;
@@ -343,8 +373,9 @@ private slots:
         joined.name = QStringLiteral("c");
         joined.config = QStringLiteral("a");
         joined.runningConfig = QStringLiteral("b");
-        const QVariantMap expected{{"state", "joined"}, {"connection", QVariantMap{{"url", "u"}}},
-                                   {"name", "c"}, {"config", "a"}, {"runningConfig", "b"}};
+        joined.consumers = 2;
+        const QVariantMap expected{{"state", "joined"}, {"connection", QVariantMap{{"url", "u"}}}, {"name", "c"},
+                                   {"config", "a"}, {"runningConfig", "b"}, {"otherConfig", true}, {"consumers", 2}};
         QCOMPARE(joined.toVariant(), expected);
         const QVariantMap idle = BobStatus::idle().toVariant();
         QCOMPARE(idle.value("state").toString(), QStringLiteral("idle"));

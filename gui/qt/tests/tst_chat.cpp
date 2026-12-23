@@ -2,6 +2,7 @@
 
 #include "bob.h"
 #include "chat.h"
+#include "fakebroker.h"
 #include "fakeopencode.h"
 #include "prefs.h"
 
@@ -40,7 +41,8 @@ class TestChat : public QObject
     Q_OBJECT
 
 private:
-    QTemporaryDir m_dir;
+    // short: a Unix socket's path has room for about 100 characters
+    QTemporaryDir m_dir{QStringLiteral("/tmp/bobqt-XXXXXX")};
     std::unique_ptr<FakeOpencode> m_server;
     std::unique_ptr<Bob> m_bob;
     std::unique_ptr<Prefs> m_prefs;
@@ -500,6 +502,33 @@ private slots:
         m_server->answers.insert(QStringLiteral("GET /session"), QJsonArray{session("ses_2", 2), session("ses_3", 1)});
         connectChat();
         QCOMPARE(m_chat->currentId(), QStringLiteral("ses_2"));
+    }
+
+    void offersARestartOnlyForTheBobItJoined()
+    {
+        const QString config = m_dir.filePath(QStringLiteral("bob.toml"));
+        QVERIFY(QFile(config).open(QIODevice::WriteOnly));
+        const QString socket = m_dir.filePath(QStringLiteral("b.sock"));
+        QCOMPARE(m_bob->saveSettings(config, printingSocket(socket), false), QString());
+        // a bob that runs with another bob.toml
+        auto broker = [&](const QJsonObject &connection) {
+            const QJsonObject reply{{"connection", connection}, {"config", "/elsewhere/bob.toml"}, {"consumers", 1}};
+            return std::make_unique<FakeBroker>(socket, QJsonDocument(reply).toJson(QJsonDocument::Compact), QString());
+        };
+        auto running = broker(m_server->connection());
+        m_chat->joinBob();
+        QTRY_VERIFY(m_chat->restartOffer());
+        m_chat->leaveBob();
+        QVERIFY(!m_chat->restartOffer());
+
+        // one whose server does not answer, and then another server by hand
+        running.reset();
+        running = broker({{"url", "http://127.0.0.1:1"}, {"password", "p"}, {"name", "gone"}});
+        m_chat->joinBob();
+        QTRY_COMPARE(m_chat->phase(), QStringLiteral("setup"));
+        QCOMPARE(running->hellos.size(), 1);
+        connectChat();
+        QVERIFY(!m_chat->restartOffer());
     }
 };
 
