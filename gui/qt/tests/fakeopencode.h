@@ -60,6 +60,8 @@ public:
     // "METHOD /path" of every request, and the body of the last one
     QStringList requests;
     QJsonObject lastBody;
+    // "session text" of every prompt, in the order they arrived
+    QStringList prompts;
     // By "METHOD /path": the answer in place of the usual one, the status to fail with, and the
     // milliseconds to answer after (with what the server knew when it was asked)
     QHash<QString, QJsonValue> answers;
@@ -99,6 +101,8 @@ private:
         buffer.clear();
         const QString request = method + QLatin1Char(' ') + path;
         requests << request;
+        if (path.endsWith("/prompt_async"))
+            prompts << path.section(QLatin1Char('/'), 2, 2) + QLatin1Char(' ') + lastBody["parts"][0]["text"].toString();
 
         auto reply = [this, client, request](int status, const QJsonValue &body) {
             const QByteArray json = body.isArray() ? QJsonDocument(body.toArray()).toJson(QJsonDocument::Compact)

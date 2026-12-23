@@ -150,24 +150,74 @@ private slots:
 
         m_server->failures.clear();
         m_server->requests.clear();
+        m_server->prompts.clear();
         // a double click, and Enter before the chat is there
         m_chat->send(QStringLiteral("What can you do?"));
         m_chat->send(QStringLiteral("What can you do?"));
         m_chat->sendDraft();
-        QCOMPARE(m_chat->draft(), QStringLiteral("read samx"));
-        QTRY_COMPARE(m_server->requests.count(QStringLiteral("POST /session/ses_new/prompt_async")), 1);
+        QCOMPARE(m_chat->draft(), QString());
+        QTRY_COMPARE(m_server->prompts, (QStringList{"ses_new What can you do?", "ses_new read samx"}));
         QCOMPARE(m_server->requests.count(QStringLiteral("POST /session")), 1);
         QCOMPARE(m_chat->currentId(), QStringLiteral("ses_new"));
     }
 
+    void sendsPromptsInTheirOrder()
+    {
+        m_server->held.insert(promptRequest);
+        for (const char *text : {"read samx", "read samy", "read samz"}) {
+            m_chat->setDraft(QString::fromLatin1(text));
+            m_chat->sendDraft();
+            QCOMPARE(m_chat->draft(), QString());
+        }
+        QTRY_COMPARE(m_server->prompts, QStringList{"ses_1 read samx"});
+        QTest::qWait(100);
+        QCOMPARE(m_server->prompts.size(), 1);
+        m_server->release(promptRequest);
+        QTRY_COMPARE(m_server->prompts, (QStringList{"ses_1 read samx", "ses_1 read samy", "ses_1 read samz"}));
+        QTest::qWait(100);
+
+        // what waits behind one that does not arrive comes back with it
+        m_server->prompts.clear();
+        m_server->failures.insert(promptRequest, 500);
+        for (const char *text : {"read samx", "read samy"}) {
+            m_chat->setDraft(QString::fromLatin1(text));
+            m_chat->sendDraft();
+        }
+        QTRY_COMPARE(m_chat->draft(), QStringLiteral("read samx\nread samy"));
+        QCOMPARE(m_server->prompts.size(), 1);
+        m_server->failures.clear();
+        m_chat->sendDraft();
+        QTRY_COMPARE(m_server->prompts.last(), QStringLiteral("ses_1 read samx\nread samy"));
+    }
+
     void staysInTheChatTheUserOpenedMeanwhile()
     {
+        const QString create = QStringLiteral("POST /session");
+        m_server->held.insert(create);
         m_chat->selectSession(QString());
-        m_server->delays.insert(QStringLiteral("POST /session"), 100);
         m_chat->send(QStringLiteral("What can you do?"));
         m_chat->selectSession(QStringLiteral("ses_1"));
-        QTRY_COMPARE(m_server->requests.count(QStringLiteral("POST /session/ses_new/prompt_async")), 1);
+        m_chat->send(QStringLiteral("read samx"));
+        QTRY_COMPARE(m_server->prompts, QStringList{"ses_1 read samx"});
+        m_server->release(create);
+        QTRY_COMPARE(m_server->prompts, (QStringList{"ses_1 read samx", "ses_new What can you do?"}));
         QCOMPARE(m_chat->currentId(), QStringLiteral("ses_1"));
+
+        // also in another new one
+        m_server->prompts.clear();
+        m_server->held.insert(create);
+        m_chat->selectSession(QString());
+        m_chat->send(QStringLiteral("read samx"));
+        QTRY_COMPARE(m_server->requests.count(create), 2);
+        m_server->answers.insert(create, session("ses_other", 3));
+        m_chat->selectSession(QString());
+        m_chat->send(QStringLiteral("read samy"));
+        QTRY_COMPARE(m_server->requests.count(create), 3);
+        m_server->release(create);
+        QTRY_COMPARE(m_server->prompts.size(), 2);
+        m_server->prompts.sort();
+        QCOMPARE(m_server->prompts, (QStringList{"ses_new read samx", "ses_other read samy"}));
+        QCOMPARE(m_chat->currentId(), QStringLiteral("ses_other"));
     }
 
     void putsAnUndonePromptIntoTheDraft()

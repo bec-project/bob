@@ -543,7 +543,8 @@ void Chat::resetViews()
     m_usageTimer.stop();
     resetThread();
     m_currentId.clear();
-    m_creating = false;
+    m_newChat.reset();
+    m_outboxes.clear();
     m_answering.clear();
     // nobody says any more whether these arrived
     while (!m_sending.isEmpty())
@@ -635,6 +636,7 @@ void Chat::setCurrent(const QString &id)
         m_recall = {};
     }
     m_currentId = id;
+    m_newChat.reset();
     m_reopen = id;
     m_client->setFocus(id);
     touch(SessionList | Thread | Current | Usage | Requests | Todos | Changes);
@@ -685,40 +687,79 @@ void Chat::send(const QString &text)
 
 bool Chat::submit(const QString &text, bool fromDraft)
 {
-    if (text.isEmpty() || !m_client->isOpen() || m_creating)
+    if (text.isEmpty() || !m_client->isOpen())
         return false;
     dismissNotice();
-    auto done = [this, text, fromDraft](const std::optional<ApiError> &error) {
-        if (fromDraft)
-            m_sending.removeOne(text);
-        if (!error)
-            return;
-        fail(*error);
-        if (fromDraft)
-            returnToDraft(text);
-    };
-    auto prompt = [this, text, done](const QString &sessionID) {
-        const ModelRef model = activeModelRef();
-        const QString variant = m_prefs->thinking() ? QString() : ChatLogic::noThinkingVariant(m_client->model(model));
-        m_client->prompt(sessionID, text, model, pickedAgent(), variant, done);
-    };
-    if (!m_currentId.isEmpty()) {
-        prompt(m_currentId);
+    const ModelRef model = activeModelRef();
+    const QString variant = m_prefs->thinking() ? QString() : ChatLogic::noThinkingVariant(m_client->model(model));
+    const Prompt prompt{text, model, pickedAgent(), variant, fromDraft};
+    std::shared_ptr<Outbox> outbox = m_currentId.isEmpty() ? m_newChat : m_outboxes.value(m_currentId);
+    if (outbox) {
+        // the second click of a double click is no prompt of its own
+        if (fromDraft || text != outbox->prompts.last().text)
+            outbox->prompts << prompt;
         return true;
     }
-    m_creating = true;
-    m_client->createSession([this, prompt, done](const QString &id, const std::optional<ApiError> &error) {
-        m_creating = false;
+    outbox = std::make_shared<Outbox>(Outbox{m_currentId, {prompt}});
+    if (m_currentId.isEmpty()) {
+        m_newChat = outbox;
+        makeChat(outbox);
+    } else {
+        m_outboxes.insert(m_currentId, outbox);
+        sendNext(outbox);
+    }
+    return true;
+}
+
+void Chat::makeChat(const std::shared_ptr<Outbox> &outbox)
+{
+    m_client->createSession([this, outbox](const QString &id, const std::optional<ApiError> &error) {
+        // the user may have opened another chat meanwhile
+        const bool open = outbox == m_newChat;
         if (error) {
-            done(error);
+            if (open)
+                m_newChat.reset();
+            giveBack(outbox->prompts, *error);
             return;
         }
-        // unless the user opened another chat meanwhile
-        if (m_currentId.isEmpty())
+        outbox->sessionID = id;
+        m_outboxes.insert(id, outbox);
+        if (open)
             setCurrent(id);
-        prompt(id);
+        sendNext(outbox);
     });
-    return true;
+}
+
+void Chat::sendNext(const std::shared_ptr<Outbox> &outbox)
+{
+    const Prompt &prompt = outbox->prompts.first();
+    m_client->prompt(outbox->sessionID, prompt.text, prompt.model, prompt.agent, prompt.variant,
+                     [this, outbox](const std::optional<ApiError> &error) {
+        if (error) {
+            // those behind it would arrive without it
+            m_outboxes.remove(outbox->sessionID);
+            giveBack(outbox->prompts, *error);
+            return;
+        }
+        const Prompt arrived = outbox->prompts.takeFirst();
+        if (arrived.draft)
+            m_sending.removeOne(arrived.text);
+        if (outbox->prompts.isEmpty())
+            m_outboxes.remove(outbox->sessionID);
+        else
+            sendNext(outbox);
+    });
+}
+
+void Chat::giveBack(const QList<Prompt> &prompts, const ApiError &error)
+{
+    fail(error);
+    for (auto prompt = prompts.crbegin(); prompt != prompts.crend(); ++prompt) {
+        if (!prompt->draft)
+            continue;
+        m_sending.removeOne(prompt->text);
+        returnToDraft(prompt->text);
+    }
 }
 
 void Chat::abort()

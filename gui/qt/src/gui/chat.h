@@ -14,6 +14,7 @@
 #include <QVariantList>
 
 #include <functional>
+#include <memory>
 #include <optional>
 
 class Bob;
@@ -216,8 +217,30 @@ private:
     void resetViews();
     // Empties the thread and the steps of its sub-agents, for another chat.
     void resetThread();
+    // A prompt as it was when it was sent
+    struct Prompt
+    {
+        QString text;
+        ModelRef model;
+        QString agent;
+        QString variant;
+        // It was the draft, and is again when it does not arrive
+        bool draft = false;
+    };
+    // The prompts to one chat that did not arrive yet. Each goes out once the one before it has
+    // arrived, so that they get there in their order.
+    struct Outbox
+    {
+        // Empty until OpenCode has made the chat
+        QString sessionID;
+        QList<Prompt> prompts;
+    };
     // Sends a prompt to the open chat, or to a new one. Returns false when nothing can be sent now.
     bool submit(const QString &text, bool fromDraft);
+    void makeChat(const std::shared_ptr<Outbox> &outbox);
+    void sendNext(const std::shared_ptr<Outbox> &outbox);
+    // Says why these prompts did not arrive, and makes them the draft again.
+    void giveBack(const QList<Prompt> &prompts, const ApiError &error);
     // Puts a prompt that did not arrive in front of what was typed since.
     void returnToDraft(const QString &prompt);
     // Takes the prompt of the last undo out of the draft, and leaves what the user wrote.
@@ -242,8 +265,10 @@ private:
     QString m_currentId;
     // The chat to open after a reconnect, empty for a new one; not set before the first connection
     std::optional<QString> m_reopen;
-    // The first prompt of a new chat waits for its session
-    bool m_creating = false;
+    // The open chat's, while OpenCode makes the chat
+    std::shared_ptr<Outbox> m_newChat;
+    // By session, as long as a prompt to it is on its way
+    QHash<QString, std::shared_ptr<Outbox>> m_outboxes;
     QString m_draft;
     // Drafts that are on their way to OpenCode
     QStringList m_sending;
