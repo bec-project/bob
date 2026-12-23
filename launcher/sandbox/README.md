@@ -247,9 +247,10 @@ XDG data/cache/state keep their previous locations. `TMPDIR` and `CLAUDE_CODE_TM
 source browsing stays behind MCP, including when resuming an old chat.
 
 Before OpenCode executes, bob's helper requires active filtering and `NoNewPrivs`, then runs
-safe syscall probes in a disposable subprocess. Unix and VSOCK sockets, io_uring, new user and
-mount namespaces, joining namespaces, and mount operations must be denied with the expected
-errors. A filter count alone is not accepted. Missing protection aborts startup and normal
+safe probes in a disposable subprocess. Unix and VSOCK sockets, io_uring, new user and mount
+namespaces, joining namespaces, and mount operations must be denied with the expected errors,
+another host must be unreachable, and the host's `/etc/passwd` must not be there. A filter count
+alone is not accepted. Missing protection aborts startup and normal
 manager cleanup removes its processes and run directory. The kernel keyring, BPF, perf and the
 like retain the restrictions that apply to any program of the user.
 
