@@ -1,0 +1,100 @@
+{
+ "ok": false,
+ "summary": "BEC needs attention: ScanBundler is not publishing a status, so it is down or cannot reach Redis; device, scan and file data may be stale",
+ "findings": [
+  "Error: ScanBundler is not publishing a status, so it is down or cannot reach Redis; device, scan and file data may be stale. Next: bec_logs(service=\"ScanBundler\", level=\"error\")."
+ ],
+ "data": {
+  "redis": {
+   "address": "localhost:6379",
+   "answered": true,
+   "round_trip_ms": 2.99,
+   "account": "default"
+  },
+  "core_services": [
+   {
+    "name": "DeviceServer",
+    "status": "RUNNING",
+    "host": "x10da-bec-01",
+    "user": "e12345",
+    "bec_lib": "4.1.6",
+    "status_age_s": 3.6,
+    "cpu_percent": 1.5,
+    "memory_mb": 321.0,
+    "threads": 12,
+    "uptime_s": 3601.5
+   },
+   {
+    "name": "ScanServer",
+    "status": "RUNNING",
+    "host": "x10da-bec-01",
+    "user": "e12345",
+    "bec_lib": "4.1.6",
+    "status_age_s": 3.5
+   },
+   {
+    "name": "ScanBundler",
+    "status": "MISSING"
+   },
+   {
+    "name": "FileWriterManager",
+    "status": "RUNNING",
+    "host": "x10da-bec-01",
+    "user": "e12345",
+    "bec_lib": "4.1.6",
+    "status_age_s": 3.5
+   }
+  ],
+  "other_services": [
+   {
+    "name": "SciHub",
+    "status": "RUNNING",
+    "host": "x10da-bec-01",
+    "user": "e12345",
+    "bec_lib": "4.1.6",
+    "status_age_s": 3.5
+   }
+  ],
+  "clients": {
+   "count": 2,
+   "by_type": {
+    "BECIPythonClient": 1,
+    "BECMCPClient": 1
+   },
+   "listed": [
+    {
+     "name": "BECIPythonClient/aaaaaaaa",
+     "status": "RUNNING",
+     "host": "x10da-bec-01",
+     "user": "e12345",
+     "bec_lib": "4.1.6",
+     "status_age_s": 3.5
+    },
+    {
+     "name": "BECMCPClient/01234567",
+     "status": "RUNNING",
+     "host": "x10da-bec-01",
+     "user": "e12345",
+     "bec_lib": "4.1.6",
+     "status_age_s": 3.5,
+     "this_server": true
+    }
+   ]
+  },
+  "findings": [
+   {
+    "severity": "error",
+    "code": "core_service_missing",
+    "subject": "ScanBundler",
+    "next": {
+     "tool": "bec_logs",
+     "args": {
+      "service": "ScanBundler",
+      "level": "error"
+     }
+    }
+   }
+  ]
+ },
+ "truncated": false
+}

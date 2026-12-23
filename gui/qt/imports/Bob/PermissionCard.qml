@@ -12,6 +12,11 @@ RequestCard {
     required property bool answering
     // the keys that allow this request once, on the oldest request only (see Requests.qml)
     property string shortcut: ""
+    // how the plugin serving the tool's MCP server words the request, if one does
+    readonly property var custom: {
+        PluginRegistry.revision
+        return PluginRegistry.enabled.length ? PluginRegistry.permissionView(request) ?? {} : {}
+    }
 
     RowLayout {
         spacing: 8
@@ -21,7 +26,7 @@ RequestCard {
         }
         Text {
             Layout.fillWidth: true
-            text: card.request.title
+            text: card.custom.title ?? card.request.title
             color: Theme.text
             textFormat: Text.PlainText
             font.pixelSize: 14
@@ -39,8 +44,20 @@ RequestCard {
         font.pixelSize: 13
         elide: Text.ElideRight
     }
+    // a plugin's own view of the request
+    Loader {
+        active: !!card.custom.body
+        visible: active
+        Layout.fillWidth: true
+        sourceComponent: card.custom.body ? card.custom.body.component : null
+        onLoaded: {
+            const properties = card.custom.body.properties || {}
+            for (const key in properties)
+                item[key] = properties[key]
+        }
+    }
     Rectangle {
-        visible: card.request.detail !== ""
+        visible: !card.custom.body && (card.custom.text ?? card.request.detail) !== ""
         Layout.fillWidth: true
         implicitHeight: Math.min(200, detail.implicitHeight + 16)
         radius: Theme.radiusSmall
@@ -53,7 +70,7 @@ RequestCard {
             SelectableText {
                 id: detail
                 width: parent.width - 10
-                text: card.request.detail
+                text: card.custom.text ?? card.request.detail
                 wrapMode: TextEdit.WrapAtWordBoundaryOrAnywhere
                 font.family: Theme.mono
                 font.pixelSize: 12

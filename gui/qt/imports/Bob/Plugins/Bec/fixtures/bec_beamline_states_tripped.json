@@ -1,0 +1,88 @@
+{
+ "ok": false,
+ "summary": "3 beamline state(s): 1 invalid, 1 warning, 1 valid. Scan interlock enabled (pause_scan), watching 1 state(s), tripped by shutter_open; primary queue locked.",
+ "findings": [
+  "Error: Beamline state shutter_open is invalid: Shutter is closed. Next: bec_device_read(device=\"samx\").",
+  "Warning: Beamline state ring is warning: Top-up paused. Next: bec_device_read(device=\"samx\").",
+  "Error: The scan interlock (pause_scan) is tripped by shutter_open; the primary queue is locked. New requests wait until these states are back to an accepted status. Next: bec_queue()."
+ ],
+ "data": {
+  "states": [
+   {
+    "name": "samx_in_range",
+    "type": "DeviceWithinLimitsState",
+    "status": "valid",
+    "label": "samx within limits",
+    "age_s": 3.2,
+    "parameters": "device=samx, low_limit=-5.0, high_limit=5.0, tolerance=0.1",
+    "device": "samx"
+   },
+   {
+    "name": "shutter_open",
+    "type": "DeviceWithinLimitsState",
+    "status": "invalid",
+    "label": "Shutter is closed",
+    "age_s": 3.2,
+    "parameters": "device=samx, low_limit=-5.0, high_limit=5.0, tolerance=0.1",
+    "device": "samx"
+   },
+   {
+    "name": "ring",
+    "type": "DeviceWithinLimitsState",
+    "status": "warning",
+    "label": "Top-up paused",
+    "age_s": 3.2,
+    "parameters": "device=samx, low_limit=-5.0, high_limit=5.0, tolerance=0.1",
+    "device": "samx"
+   }
+  ],
+  "interlock": {
+   "enabled": true,
+   "trigger": "pause_scan",
+   "watched": {
+    "shutter_open": [
+     "valid",
+     "warning"
+    ]
+   },
+   "tripped_by": [
+    "shutter_open"
+   ],
+   "primary_queue_locked": true
+  },
+  "findings": [
+   {
+    "severity": "error",
+    "code": "state_invalid",
+    "subject": "shutter_open",
+    "next": {
+     "tool": "bec_device_read",
+     "args": {
+      "device": "samx"
+     }
+    }
+   },
+   {
+    "severity": "warning",
+    "code": "state_warning",
+    "subject": "ring",
+    "next": {
+     "tool": "bec_device_read",
+     "args": {
+      "device": "samx"
+     }
+    }
+   },
+   {
+    "severity": "error",
+    "code": "interlock_tripped",
+    "subject": "scan_interlock",
+    "next": {
+     "tool": "bec_queue",
+     "args": {}
+    }
+   }
+  ]
+ },
+ "truncated": false
+}

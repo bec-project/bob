@@ -1,0 +1,105 @@
+{
+ "ok": false,
+ "summary": "Primary queue RUNNING, running line_scan #12 (scan open; 10/50, 20%), 1 more queued, locked by maintenance; last finished: line_scan #10 COMPLETED.",
+ "findings": [
+  "Warning: The primary queue is locked by maintenance: Hutch search in progress."
+ ],
+ "data": {
+  "queues": {
+   "primary": {
+    "status": "RUNNING",
+    "locks": [
+     {
+      "id": "maintenance",
+      "reason": "Hutch search in progress"
+     }
+    ],
+    "size": 2,
+    "items": [
+     {
+      "position": 0,
+      "status": "RUNNING",
+      "queue_id": "q-12",
+      "requests": [
+       {
+        "request": "line_scan",
+        "scan_number": 12,
+        "args": "samx [-5, 5], steps=50, exp_time=0.1, relative=True"
+       }
+      ]
+     },
+     {
+      "position": 1,
+      "status": "PENDING",
+      "queue_id": "q-13",
+      "requests": [
+       {
+        "request": "line_scan",
+        "scan_number": null,
+        "args": "samx [-5, 5], steps=50, exp_time=0.1, relative=True"
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "running": {
+   "queue": "primary",
+   "queue_item_status": "RUNNING",
+   "request": "line_scan",
+   "is_scan": true,
+   "scan_number": 12,
+   "scan_id": "scan-12",
+   "args": "samx [-5, 5], steps=50, exp_time=0.1, relative=True",
+   "device_locks": {
+    "owned": [],
+    "pending": []
+   },
+   "scan_status": "open",
+   "num_points": 50,
+   "elapsed_s": 43.8,
+   "progress": {
+    "value": 10.0,
+    "max_value": 50.0,
+    "percent": 20.0,
+    "done": false
+   },
+   "remaining_s_estimate": 175
+  },
+  "history": [
+   {
+    "status": "COMPLETED",
+    "reason": null,
+    "queue": "primary",
+    "requests": [
+     "line_scan"
+    ],
+    "scan_numbers": [
+     10
+    ],
+    "queue_id": "q-10"
+   },
+   {
+    "status": "STOPPED",
+    "reason": "user",
+    "queue": "primary",
+    "requests": [
+     "line_scan"
+    ],
+    "scan_numbers": [
+     11
+    ],
+    "queue_id": "q-11"
+   }
+  ],
+  "findings": [
+   {
+    "severity": "warning",
+    "code": "queue_locked",
+    "subject": "primary",
+    "next": null
+   }
+  ]
+ },
+ "truncated": false
+}

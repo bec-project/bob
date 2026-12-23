@@ -311,6 +311,7 @@ void Chat::updateRequests()
                                               {QStringLiteral("title"), view.title},
                                               {QStringLiteral("detail"), view.detail},
                                               {QStringLiteral("tool"), str(tool, "tool")},
+                                              {QStringLiteral("toolInput"), obj(obj(tool, "state"), "input").toVariantMap()},
                                               {QStringLiteral("permission"), str(request, "permission")},
                                               {QStringLiteral("subAgent"), str(request, "sessionID") != m_currentId},
                                               {QStringLiteral("always"), always}},

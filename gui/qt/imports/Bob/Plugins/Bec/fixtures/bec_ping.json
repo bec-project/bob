@@ -1,0 +1,16 @@
+{
+ "ok": true,
+ "summary": "Redis at localhost:6379 answered in 10.4 ms; 4 services and 2 clients publish a status.",
+ "findings": [],
+ "data": {
+  "redis": {
+   "address": "localhost:6379",
+   "answered": true,
+   "round_trip_ms": 10.38,
+   "account": "default",
+   "services_publishing": 4,
+   "clients_publishing": 2
+  }
+ },
+ "truncated": false
+}
