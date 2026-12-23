@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"io"
 	"net"
-	"net/url"
 	"os"
 	"os/exec"
 	"os/user"
@@ -18,12 +17,12 @@ import (
 	"time"
 )
 
-// This variant of bob runs OpenCode under Anthropic's sandbox-runtime (srt) the way srt is meant
-// to be used: srt's command line on Node.js, its settings file, its seccomp filter and its
-// proxies. srt builds the bubblewrap sandbox, removes its network and runs HTTP and SOCKS proxies
-// on the host that only let through the domains bob.toml names; inside, socat bridges the
-// proxies' Unix sockets to localhost ports and the proxy variables point at them. srt's filter
-// refuses creating Unix sockets and new namespaces in the sandbox.
+// bob runs OpenCode under Anthropic's sandbox-runtime (srt) the way srt is meant to be used: srt's
+// command line on Node.js, its settings file, its seccomp filter and its proxies. On Linux, srt
+// builds a bubblewrap sandbox, removes its network and runs HTTP and SOCKS proxies on the host
+// that only let through the domains bob.toml names; inside, socat bridges the proxies' Unix
+// sockets to localhost ports and the proxy variables point at them. srt's filter refuses creating
+// Unix sockets and new namespaces in the sandbox. srt_darwin.go says what differs on macOS.
 //
 // bob-manager adds only what srt has no setting for: the app's way in (see tunnel.go) and
 // OpenCode's MCP-only tool rules.
@@ -31,11 +30,11 @@ import (
 // systemCertificates is RHEL's bundle of the authorities the host trusts.
 const systemCertificates = "/etc/pki/tls/certs/ca-bundle.crt"
 
-// hostLoopbackName is the name OpenCode reaches this machine's loopback by: srt sets NO_PROXY so
-// that "localhost" and 127.0.0.1 skip its proxy and stay in the sandbox, where nothing listens.
-// RHEL's /etc/hosts maps localhost4.localdomain4 to 127.0.0.1 alone, and srt's domain list takes
-// only names with a dot; srt's proxy resolves it there and lets it through because the literal
-// address and port are on the list too (srt's README: "Resolved-address check").
+// hostLoopbackName is the name OpenCode reaches this machine's loopback by on Linux: srt sets
+// NO_PROXY so that "localhost" and 127.0.0.1 skip its proxy and stay in the sandbox, where nothing
+// listens. RHEL's /etc/hosts maps localhost4.localdomain4 to 127.0.0.1 alone, and srt's domain list
+// takes only names with a dot; srt's proxy resolves it there and lets it through because the
+// literal address and port are on the list too (srt's README: "Resolved-address check").
 const hostLoopbackName = "localhost4.localdomain4"
 
 // srtSettings is srt's settings file (see its README).
@@ -59,11 +58,22 @@ type srtSettings struct {
 	Ripgrep   struct {
 		Command string `json:"command"`
 	} `json:"ripgrep"`
+	Credentials *srtCredentials `json:"credentials,omitempty"`
 }
 
 // srtSeccomp names srt's seccomp helper (Linux only).
 type srtSeccomp struct {
 	ApplyPath string `json:"applyPath"`
+}
+
+// srtCredentials lists paths that srt hides and, other than those in denyRead, never opens again.
+type srtCredentials struct {
+	Files []srtCredentialFile `json:"files"`
+}
+
+type srtCredentialFile struct {
+	Path string `json:"path"`
+	Mode string `json:"mode"`
 }
 
 // sandboxPath is the sandbox's PATH: the folders of the programs srt runs in it, then the
@@ -133,6 +143,9 @@ func (m *Manager) startSandbox(parent context.Context, options resolvedOptions) 
 			}
 		}
 	}()
+	if m.homeLock, err = lockHome(options.Home); err != nil {
+		return connection, err
+	}
 	if err := m.startHostMCPs(ctx, options.MCPServers); err != nil {
 		return connection, err
 	}
@@ -196,17 +209,21 @@ func (m *Manager) startSandbox(parent context.Context, options resolvedOptions) 
 	sandbox.cmd.Env = env
 	if stdin != nil {
 		sandbox.cmd.Stdin = stdin
+	} else if _, err := sandbox.cmd.StdinPipe(); err != nil { // for endWithInput in the helper
+		return connection, err
 	}
 	sandbox.cmd.Stdout = io.MultiWriter(os.Stderr, sandbox.output)
 	sandbox.cmd.Stderr = sandbox.cmd.Stdout
-	sandbox.cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
-	if err := sandbox.cmd.Start(); err != nil {
+	// OpenCode has srt's output open too: without a limit, Wait would not return while it runs.
+	sandbox.cmd.WaitDelay = time.Second
+	if err := startGroup(sandbox.cmd, func(err error) {
+		sandbox.err = err
+		// If srt was killed, nothing else ends OpenCode on macOS, or srt's bridges on Linux.
+		syscall.Kill(-sandbox.cmd.Process.Pid, syscall.SIGKILL)
+		close(sandbox.done)
+	}); err != nil {
 		return connection, fmt.Errorf("start sandbox-runtime: %w", err)
 	}
-	go func() {
-		sandbox.err = sandbox.cmd.Wait()
-		close(sandbox.done)
-	}()
 	return m.finishStart(ctx, parent, options, sandbox, listener.Addr().(*net.TCPAddr).Port)
 }
 
@@ -243,6 +260,9 @@ func findSandboxTools(ctx context.Context, options resolvedOptions, helper strin
 	}
 	if _, err := os.Stat(tools.srt); err != nil {
 		return tools, fmt.Errorf("find sandbox-runtime (sandbox.runtime): %w", err)
+	}
+	if err := validateSRTVersion(tools.srt); err != nil {
+		return tools, err
 	}
 	tools.bwrap = options.binary
 	if err := findPlatformTools(&tools); err != nil {
@@ -304,16 +324,11 @@ func getSRTEndpoints(urls []string) ([]string, map[string]string, error) {
 		if _, done := inside[raw]; done {
 			continue
 		}
-		endpoint, err := url.Parse(raw)
+		endpoint, err := getEndpoint(raw)
 		if err != nil {
-			return nil, nil, err
+			return nil, nil, fmt.Errorf("%s: %w", raw, err)
 		}
-		host := endpoint.Hostname()
-		ip := net.ParseIP(host)
-		if !isThisMachine(host) && (host == hostLoopbackName || (ip != nil && ip.IsLoopback())) {
-			return nil, nil, fmt.Errorf("%s: name this machine as localhost or 127.0.0.1", raw)
-		}
-		port := endpoint.Port()
+		host, port := endpoint.Hostname(), endpoint.Port()
 		if port == "" {
 			port = "80"
 			if endpoint.Scheme == "https" {

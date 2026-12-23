@@ -1,8 +1,10 @@
 package sandbox
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -35,10 +37,66 @@ func TestBindAddressDefaultsToLoopback(t *testing.T) {
 	}
 }
 
+func TestLaunchNameTellsNothingOfThePassword(t *testing.T) {
+	options, _ := fakeSandbox(t)
+	first, err := getResolvedOptions(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := getResolvedOptions(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prefix := fmt.Sprintf("bob-%d-", os.Getuid())
+	suffix, ok := strings.CutPrefix(first.name, prefix)
+	if !ok || len(suffix) != 8 || first.name == second.name {
+		t.Fatalf("launch names %q and %q, want %s and 8 digits that differ", first.name, second.name, prefix)
+	}
+	if len(first.password) != 48 || first.password == second.password || strings.Contains(first.password, suffix) {
+		t.Fatal("the launch name carries a part of the server password, or the password is not a new one of 48 digits")
+	}
+}
+
 func TestEndpointValidation(t *testing.T) {
 	for _, endpoint := range []string{"", "ftp://example.com", "https://user:secret@example.com", "https://example.com:70000", "https://example.com:0", "https://example.com/#fragment"} {
 		if _, err := getEndpoint(endpoint); err == nil {
 			t.Fatalf("accepted %q", endpoint)
+		}
+	}
+}
+
+func TestEndpointHosts(t *testing.T) {
+	const thisMachine, fullName = "name this machine as localhost or 127.0.0.1", "with its domain"
+	for host, want := range map[string]string{
+		"localhost":               "",
+		"LocalHost":               "",
+		"127.0.0.1":               "",
+		"ai.example":              "",
+		"AI.Example":              "",
+		"localhosting.example":    "",
+		"192.0.2.7":               "",
+		"[2001:db8::7]":           "",
+		"127.0.0.2":               thisMachine,
+		"[::1]":                   thisMachine,
+		"localhost4":              thisMachine,
+		"localhost.localdomain":   thisMachine,
+		"localhost4.localdomain4": thisMachine,
+		"LOCALHOST6.localdomain6": thisMachine,
+		"mcp.localhost":           thisMachine,
+		"ai-gateway":              fullName,
+		"ai.example.":             fullName,
+	} {
+		input := DefaultOptions()
+		input.BaseURL = "http://" + host + ":8000/v1"
+		err := input.validate()
+		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "provider.base_url")) {
+			t.Errorf("provider host %s: %v, want %q", host, err, want)
+		}
+		input.BaseURL = "http://example.invalid/v1"
+		input.MCPServers = map[string]MCPServer{"bec": {URL: "http://" + host + ":8000/mcp"}}
+		err = input.validate()
+		if (err == nil) != (want == "") || err != nil && (!strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "mcp.bec")) {
+			t.Errorf("MCP host %s: %v, want %q", host, err, want)
 		}
 	}
 }
@@ -48,9 +106,6 @@ func TestNamedMCPValidation(t *testing.T) {
 		name   string
 		server MCPServer
 	}{
-		{"", MCPServer{URL: "http://example.invalid/mcp"}},
-		{"  ", MCPServer{URL: "http://example.invalid/mcp"}},
-		{"bad\x00name", MCPServer{URL: "http://example.invalid/mcp"}},
 		{"bec_mcp", MCPServer{}},
 		{"bec_mcp", MCPServer{URL: "ftp://example.invalid/mcp"}},
 		{"bec_mcp", MCPServer{URL: "http://example.invalid/mcp", Plugin: "Bec"}},
@@ -73,6 +128,32 @@ func TestNamedMCPValidation(t *testing.T) {
 	input.MCPServers = map[string]MCPServer{"bec_mcp": {URL: "http://example.invalid/mcp", Plugin: "bec"}}
 	if err := input.validate(); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestMCPServerNames(t *testing.T) {
+	for name, want := range map[string]string{
+		"bec":       "",
+		"BEC-sim_2": "",
+		"planner":   "",
+		"":          "a server name can only have letters",
+		"  ":        "a server name can only have letters",
+		"bad\x00":   "a server name can only have letters",
+		"bec.sim":   "a server name can only have letters",
+		"bec sim":   "a server name can only have letters",
+		"*":         "a server name can only have letters",
+		"plan":      "plan_enter",
+		"doom":      "doom_loop",
+		"external":  "external_directory",
+		"workflow":  "workflow_tool_approval",
+	} {
+		input := DefaultOptions()
+		input.BaseURL = "http://example.invalid/v1"
+		input.MCPServers = map[string]MCPServer{name: {URL: "http://example.invalid/mcp"}}
+		err := input.validate()
+		if (err == nil) != (want == "") || err != nil && !strings.Contains(err.Error(), want) {
+			t.Errorf("server name %q: %v, want %q", name, err, want)
+		}
 	}
 }
 

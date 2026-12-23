@@ -19,6 +19,16 @@ import (
 // pluginName is how GUIs name their plugins.
 var pluginName = regexp.MustCompile(`^[a-z][a-z0-9_-]*$`)
 
+// mcpServerName allows the characters that OpenCode keeps when it names a server's tools
+// "<server>_<tool>". It replaces any other one, and bob's rule for the server would miss the tools.
+var mcpServerName = regexp.MustCompile(`^[A-Za-z0-9_-]+$`)
+
+// loopbackName matches the names that RHEL's /etc/hosts and RFC 6761 give the loopback addresses.
+var loopbackName = regexp.MustCompile(`(?i)^(localhost[46]?(\.localdomain[46]?)?|.*\.localhost)$`)
+
+// openCodePermissions are the pinned OpenCode's own permissions that a rule "<server>_*" can match.
+var openCodePermissions = []string{"doom_loop", "external_directory", "plan_enter", "plan_exit", "workflow_tool_approval"}
+
 // MCPServer configures an HTTP(S) MCP endpoint, optionally launched on the host.
 type MCPServer struct {
 	URL string
@@ -67,11 +77,16 @@ func DefaultOptions() Options {
 
 func (input Options) validate() error {
 	if _, err := getEndpoint(input.BaseURL); err != nil {
-		return err
+		return fmt.Errorf("provider.base_url: %w", err)
 	}
 	for name, server := range input.MCPServers {
-		if strings.TrimSpace(name) == "" || strings.ContainsRune(name, '\x00') {
-			return errors.New("MCP server names must be nonempty and cannot contain NUL bytes")
+		if !mcpServerName.MatchString(name) {
+			return fmt.Errorf("mcp.%q: a server name can only have letters, digits, - and _", name)
+		}
+		for _, permission := range openCodePermissions {
+			if strings.HasPrefix(permission, name+"_") {
+				return fmt.Errorf("mcp.%s: choose another server name; allowing this server's tools would also allow OpenCode's own %s", name, permission)
+			}
 		}
 		if err := server.validate(); err != nil {
 			return fmt.Errorf("mcp.%s: %w", name, err)
@@ -147,7 +162,26 @@ func getEndpoint(value string) (*url.URL, error) {
 			return nil, fmt.Errorf("endpoint port must be between 1 and 65535")
 		}
 	}
+	if err := checkEndpointHost(endpoint.Hostname()); err != nil {
+		return nil, err
+	}
 	return endpoint, nil
+}
+
+// checkEndpointHost refuses hosts that srt's proxies would not let through: loopback under any
+// name but the two that stand for this machine, and names without their domain.
+func checkEndpointHost(host string) error {
+	if isThisMachine(host) {
+		return nil
+	}
+	ip := net.ParseIP(host)
+	if ip != nil && ip.IsLoopback() || loopbackName.MatchString(host) {
+		return fmt.Errorf("name this machine as localhost or 127.0.0.1, not %s", host)
+	}
+	if ip == nil && (!strings.Contains(host, ".") || strings.HasSuffix(host, ".")) {
+		return fmt.Errorf("%s must be the host's full name, with its domain", host)
+	}
+	return nil
 }
 
 // resolvedOptions holds the configuration prepared for starting a backend.
@@ -198,12 +232,13 @@ func getResolvedOptions(input Options) (resolvedOptions, error) {
 		server.HostCommand[0] = executable
 		options.MCPServers[name] = server
 	}
-	var token [24]byte
+	// The name is shown and logged, so it takes no part of the password.
+	var token [28]byte
 	if _, err := rand.Read(token[:]); err != nil {
 		return resolvedOptions{}, err
 	}
-	options.password = hex.EncodeToString(token[:])
-	options.name = fmt.Sprintf("bob-%d-%s", os.Getuid(), options.password[:8])
+	options.password = hex.EncodeToString(token[:24])
+	options.name = fmt.Sprintf("bob-%d-%x", os.Getuid(), token[24:])
 	return options, nil
 }
 

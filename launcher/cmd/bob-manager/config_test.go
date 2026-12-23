@@ -57,6 +57,33 @@ url = "http://127.0.0.1:19000/mcp"
 	}
 }
 
+func TestConfigPathsResolveBesideIt(t *testing.T) {
+	t.Setenv("HOME", "/home/user")
+	for value, want := range map[string]string{
+		"":                "",
+		"/opt/bob/file":   "/opt/bob/file",
+		"bob/file":        "CONFIG/bob/file",
+		"./file":          "CONFIG/file",
+		"file":            "CONFIG/file",
+		"~/bob/file":      "/home/user/bob/file",
+		"~other/bob/file": "CONFIG/~other/bob/file",
+	} {
+		path := writeConfig(t, "[sandbox]\nhome = \""+value+"\"\nruntime = \""+value+"\"\nopencode = \""+value+"\"\n[provider]\nbase_url = \"http://example.invalid/v1\"")
+		input, err := loadConfig(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		want = strings.Replace(want, "CONFIG", filepath.Dir(path), 1)
+		openCode := want
+		if !strings.Contains(value, "/") {
+			openCode = value // looked up on PATH
+		}
+		if input.Home != want || input.SandboxRuntime != want || input.OpenCode != openCode {
+			t.Errorf("%q resolves to home %q, runtime %q and opencode %q; want %q and %q", value, input.Home, input.SandboxRuntime, input.OpenCode, want, openCode)
+		}
+	}
+}
+
 func TestOptionsDefaults(t *testing.T) {
 	path := writeConfig(t, `[provider]
 base_url = "http://example.invalid/v1"`)
@@ -145,18 +172,28 @@ base_url =`), 0600); err != nil {
 	}
 }
 
-func TestExampleConfig(t *testing.T) {
+func TestExampleConfigAsksForAProvider(t *testing.T) {
 	_, err := loadConfig("../../../deploy/bob.example.toml")
-	if err != nil && !strings.Contains(err.Error(), "provider.base_url is a placeholder") {
-		t.Fatalf("example config could not be loaded: %v", err)
+	if err == nil || !strings.Contains(err.Error(), "provider.base_url is a placeholder") {
+		t.Fatalf("the unedited example config returned %v, want the placeholder error", err)
 	}
 }
 
 func TestPlaceholderProviderURL(t *testing.T) {
-	path := writeConfig(t, "[provider]\nbase_url = \"https://provider.example/v1\"")
-	_, err := loadConfig(path)
-	if err == nil || !strings.Contains(err.Error(), "provider.base_url is a placeholder") {
-		t.Fatalf("placeholder URL needs a clear error: %v", err)
+	for host, placeholder := range map[string]bool{
+		"provider.example":        true,
+		"example.com":             true,
+		"ai-provider.example.com": true,
+		"AI.Example.ORG":          true,
+		"ai.example.net:8443":     true,
+		"notexample.com":          false,
+		"example.com.psi.ch":      false,
+	} {
+		path := writeConfig(t, "[provider]\nbase_url = \"https://"+host+"/v1\"")
+		_, err := loadConfig(path)
+		if got := err != nil && strings.Contains(err.Error(), "provider.base_url is a placeholder"); got != placeholder {
+			t.Errorf("%s: placeholder = %v (%v), want %v", host, got, err, placeholder)
+		}
 	}
 }
 

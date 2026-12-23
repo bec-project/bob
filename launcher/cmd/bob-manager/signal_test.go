@@ -6,6 +6,7 @@ import (
 	"net"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"syscall"
@@ -69,6 +70,9 @@ while :; do /usr/bin/sleep 0.1; done
 	if err := os.WriteFile(srt, nil, 0600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(directory, "srt", "package.json"), []byte(`{"version":"0.0.81"}`), 0600); err != nil {
+		t.Fatal(err)
+	}
 	architecture, machine := "x64", uint16(62)
 	if runtime.GOARCH == "arm64" {
 		architecture, machine = "arm64", 183
@@ -88,7 +92,7 @@ while :; do /usr/bin/sleep 0.1; done
 		t.Fatal(err)
 	}
 	config := filepath.Join(directory, "bob.toml")
-	content := "[sandbox]\nopencode = \"" + openCode + "\"\nruntime = \"" + srt + "\"\nhome = \"home\"\n[provider]\nbase_url = \"http://model.example/api/\"\n"
+	content := "[sandbox]\nopencode = \"" + openCode + "\"\nruntime = \"" + srt + "\"\nhome = \"home\"\n[provider]\nbase_url = \"http://model.invalid/api/\"\n"
 	if err := os.WriteFile(config, []byte(content), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -148,5 +152,50 @@ while :; do /usr/bin/sleep 0.1; done
 	}
 	if _, err := os.Stat(filepath.Join(directory, "cleaned")); err != nil {
 		t.Fatal("the sandbox did not finish its stop")
+	}
+}
+
+func TestHangupStopsTheBrokerUnlessItIsIgnored(t *testing.T) {
+	// The brokers must not inherit an ignored SIGHUP from this process: a caught one is reset.
+	hangups := make(chan os.Signal, 1)
+	signal.Notify(hangups, syscall.SIGHUP)
+	defer signal.Stop(hangups)
+	config := filepath.Join(t.TempDir(), "bob.toml")
+	if err := os.WriteFile(config, []byte("[provider]\nbase_url = \"http://model.invalid/api/\"\n"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	for _, command := range [][]string{{os.Args[0]}, {"nohup", os.Args[0]}} {
+		// Unix socket paths are short; t.TempDir can exceed the limit on macOS.
+		brokerDir, err := os.MkdirTemp("", "bob")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer os.RemoveAll(brokerDir)
+		cmd := exec.Command(command[0], append(command[1:], "-test.run=^TestSignalHelper$")...)
+		cmd.Env = append(os.Environ(), "BOB_SIGNAL_HELPER=1", "BOB_SIGNAL_CONFIG="+config,
+			"BOB_RUNTIME_DIR="+brokerDir, "XDG_RUNTIME_DIR="+brokerDir)
+		if err := cmd.Start(); err != nil {
+			t.Fatal(err)
+		}
+		done := make(chan error, 1)
+		go func() { done <- cmd.Wait() }()
+		waitForFile(t, filepath.Join(brokerDir, brokerSocket))
+		if err := cmd.Process.Signal(syscall.SIGHUP); err != nil {
+			t.Fatal(err)
+		}
+		stopped := false
+		select {
+		case err := <-done:
+			stopped = true
+			if err != nil {
+				t.Errorf("%v: SIGHUP ended the broker before it could stop bob: %v", command, err)
+			}
+		case <-time.After(2 * time.Second):
+			_ = cmd.Process.Kill()
+			<-done
+		}
+		if ignored := len(command) > 1; stopped == ignored {
+			t.Errorf("%v: stopped by SIGHUP %t, want %t", command, stopped, !ignored)
+		}
 	}
 }

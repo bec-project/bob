@@ -96,6 +96,12 @@ type brokerRun struct {
 
 func startBroker(t *testing.T, manager lifecycle, linger time.Duration) brokerRun {
 	t.Helper()
+	return startBrokerOn(t, manager, linger, func(listener net.Listener) net.Listener { return listener })
+}
+
+// startBrokerOn is startBroker with a listener of the test's own around the socket's.
+func startBrokerOn(t *testing.T, manager lifecycle, linger time.Duration, wrap func(net.Listener) net.Listener) brokerRun {
+	t.Helper()
 	// Unix socket paths are short; t.TempDir can exceed the limit on macOS.
 	directory, err := os.MkdirTemp("", "bob")
 	if err != nil {
@@ -111,7 +117,7 @@ func startBroker(t *testing.T, manager lifecycle, linger time.Duration) brokerRu
 	run := brokerRun{socket: socket, done: make(chan error, 1), cancel: cancel}
 	b := newBroker(manager, sandbox.Options{}, "/etc/bob.toml", linger, io.Discard)
 	go func() {
-		run.done <- b.serve(ctx, listener)
+		run.done <- b.serve(ctx, wrap(listener))
 		close(run.done) // later receives (the cleanup below) return at once
 	}()
 	t.Cleanup(func() {
@@ -224,6 +230,34 @@ func TestBobStartsWithTheFirstClientAndStopsAfterTheLast(t *testing.T) {
 	if starts, stops := manager.counts(); starts != 1 || stops != 1 {
 		t.Fatalf("starts=%d stops=%d", starts, stops)
 	}
+}
+
+// exhaustedListener fails its first Accept, as in a process that ran out of file descriptors.
+type exhaustedListener struct {
+	net.Listener
+	failed bool
+}
+
+func (l *exhaustedListener) Accept() (net.Conn, error) {
+	if !l.failed {
+		l.failed = true
+		return nil, &net.OpError{Op: "accept", Net: "unix", Err: syscall.EMFILE}
+	}
+	return l.Listener.Accept()
+}
+
+func TestBrokerOutlastsAFailedAccept(t *testing.T) {
+	previous := acceptRetry
+	acceptRetry = 10 * time.Millisecond
+	t.Cleanup(func() { acceptRetry = previous })
+	run := startBrokerOn(t, &fakeLifecycle{}, time.Second, func(listener net.Listener) net.Listener {
+		return &exhaustedListener{Listener: listener}
+	})
+	_, conn, err := consume(t, run.socket, "gui")
+	if err != nil {
+		t.Fatalf("a broker whose first accept failed serves nobody: %v", err)
+	}
+	conn.Close()
 }
 
 func TestClientDuringLingerKeepsBob(t *testing.T) {
@@ -376,6 +410,20 @@ func TestStopWithoutBobJustEndsTheBroker(t *testing.T) {
 	}
 }
 
+func TestStoppingBrokerTellsAClientToRetry(t *testing.T) {
+	b := newBroker(&fakeLifecycle{}, sandbox.Options{}, "/etc/bob.toml", time.Minute, io.Discard)
+	defer b.idle.Stop()
+	b.requestStop("")
+	client, server := net.Pipe()
+	defer client.Close()
+	go b.handle(server)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	if reply, _, err := lease(ctx, client, "gui", "/etc/bob.toml"); err == nil || !reply.Retry {
+		t.Fatalf("reply %+v, %v", reply, err)
+	}
+}
+
 func TestBrokerOutlastsBriefCheckFailures(t *testing.T) {
 	// slow enough that a good check comes back long before the limit of failures in a row
 	fastHealthChecks(t, 25*time.Millisecond)
@@ -415,9 +463,9 @@ func TestBrokerOutlastsBriefCheckFailures(t *testing.T) {
 func TestStartFailureReachesEveryClient(t *testing.T) {
 	manager := &fakeLifecycle{failure: errors.New("find bwrap on PATH; install bubblewrap")}
 	run := startBroker(t, manager, time.Second)
-	_, _, err := consume(t, run.socket, "gui")
-	if err == nil || !strings.Contains(err.Error(), "install bubblewrap") {
-		t.Fatalf("consumer did not get the start error: %v", err)
+	reply, _, err := consume(t, run.socket, "gui")
+	if err == nil || !strings.Contains(err.Error(), "install bubblewrap") || reply.Retry {
+		t.Fatalf("consumer got %+v, %v instead of a lasting start error", reply, err)
 	}
 	select {
 	case <-run.done:

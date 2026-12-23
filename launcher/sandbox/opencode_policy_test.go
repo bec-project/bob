@@ -173,25 +173,39 @@ func TestOpenCodePolicyRejectsEffectiveConfigurationOverrides(t *testing.T) {
 	}
 }
 
-func TestOpenCodePolicyRejectsPatternSpecificNativePermissions(t *testing.T) {
+func TestOpenCodePolicyRejectsPermissionsBeyondMCPTools(t *testing.T) {
+	servers := map[string]MCPServer{"bec": {}}
+	const denyAll = `{"permission":"*","pattern":"*","action":"deny"}`
 	for _, test := range []struct {
 		name, rules string
 		allowed     bool
 	}{
-		{"native default overridden", `[{"permission":"read","pattern":"*","action":"allow"},{"permission":"*","pattern":"*","action":"deny"}]`, true},
-		{"later native allow", `[{"permission":"*","pattern":"*","action":"deny"},{"permission":"read","pattern":"/secret/*","action":"allow"}]`, false},
-		{"later wildcard ask", `[{"permission":"*","pattern":"*","action":"deny"},{"permission":"ba*","pattern":"cat *","action":"ask"}]`, false},
-		{"partial deny only", `[{"permission":"*","pattern":"/secret/*","action":"deny"}]`, false},
+		{"native default overridden", `{"permission":"read","pattern":"*","action":"allow"},` + denyAll, true},
+		{"MCP tools allowed", denyAll + `,{"permission":"bec_*","pattern":"*","action":"allow"}`, true},
+		{"one MCP tool asked for", denyAll + `,{"permission":"bec_move","pattern":"*","action":"ask"}`, true},
+		{"MCP tools denied", denyAll + `,{"permission":"bec_*","pattern":"*","action":"deny"}`, true},
+		{"OpenCode's folder of cut output", denyAll + `,{"permission":"external_directory","pattern":"/data/tool-output/*","action":"allow"}`, true},
+		{"nothing denied", `{"permission":"bec_*","pattern":"*","action":"allow"}`, false},
+		{"partial deny only", `{"permission":"*","pattern":"/secret/*","action":"deny"}`, false},
+		{"later native allow", denyAll + `,{"permission":"read","pattern":"/secret/*","action":"allow"}`, false},
+		{"later wildcard ask", denyAll + `,{"permission":"ba*","pattern":"cat *","action":"ask"}`, false},
+		{"later allow that OpenCode also matches without the space", denyAll + `,{"permission":"bash *","pattern":"*","action":"allow"}`, false},
+		{"later allow of everything", denyAll + `,{"permission":"*","pattern":"*","action":"allow"}`, false},
+		{"later allow of an unknown tool", denyAll + `,{"permission":"shiny_new_tool","pattern":"*","action":"allow"}`, false},
+		{"tools of a server that is not configured", denyAll + `,{"permission":"old_*","pattern":"*","action":"allow"}`, false},
 	} {
 		t.Run(test.name, func(t *testing.T) {
 			var agents []openCodeEffectiveAgent
-			if err := json.Unmarshal([]byte(`[{"name":"build","permission":`+test.rules+`}]`), &agents); err != nil {
+			if err := json.Unmarshal([]byte(`[{"name":"build","permission":[`+test.rules+`]}]`), &agents); err != nil {
 				t.Fatal(err)
 			}
-			if err := checkOpenCodeAgents(agents); (err == nil) != test.allowed {
+			if err := checkOpenCodeAgents(agents, servers); (err == nil) != test.allowed {
 				t.Fatalf("effective agent check = %v; valid = %v", err, test.allowed)
 			}
 		})
+	}
+	if err := checkOpenCodeAgents(nil, servers); err == nil {
+		t.Fatal("accepted an OpenCode without agents")
 	}
 }
 
@@ -267,8 +281,28 @@ func TestOpenCodePolicyOverridesLegacySessionGrantsOnce(t *testing.T) {
 	if patches != 1 || len(session.Permission) != 3 {
 		t.Fatalf("legacy session was not normalized exactly once: patches=%d, rules=%v", patches, session.Permission)
 	}
-	if err := checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: session.Permission}}); err != nil {
+	if err := checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: session.Permission}}, options.MCPServers); err != nil {
 		t.Fatalf("legacy native grants remain effective: %v", err)
+	}
+}
+
+func TestOpenCodePolicyKeepsNarrowerSessions(t *testing.T) {
+	options, _ := effectiveOpenCodePolicyFixture(t)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Error("a session that only narrows the MCP tools was overridden")
+		}
+		_ = json.NewEncoder(w).Encode([]openCodeSessionPolicy{
+			{ID: "ses_plain", Directory: "/legacy/workspace"},
+			{ID: "ses_narrow", Directory: "/legacy/workspace", Permission: []openCodePermissionRule{
+				{Permission: "bec_move", Pattern: "*", Action: "deny"},
+				{Permission: "bec_scan", Pattern: "*", Action: "ask"},
+			}},
+		})
+	}))
+	defer server.Close()
+	if err := normalizeOpenCodeSessionPolicies(context.Background(), server.Client(), Connection{URL: server.URL}, options); err != nil {
+		t.Fatal(err)
 	}
 }
 
@@ -550,7 +584,7 @@ func TestOpenCodePolicyWithPinnedExecutable(t *testing.T) {
 	if legacy.Title != "Preserved legacy conversation" || len(legacy.Permission) != 3 {
 		t.Fatalf("legacy session policy was not overridden while preserving the title: %+v", legacy)
 	}
-	if err := checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: legacy.Permission}}); err != nil {
+	if err := checkOpenCodeAgents([]openCodeEffectiveAgent{{Permission: legacy.Permission}}, options.MCPServers); err != nil {
 		t.Fatalf("legacy native grant remains effective: %v", err)
 	}
 	if err := verifyOpenCodePolicy(ctx, connection, options); err != nil {

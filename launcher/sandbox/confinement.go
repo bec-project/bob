@@ -2,11 +2,15 @@ package sandbox
 
 import (
 	"debug/elf"
+	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
+	"time"
 )
 
 const (
@@ -45,6 +49,32 @@ func validateSRTSeccompHelper(srtCLI string) (string, error) {
 		return "", fmt.Errorf("sandbox-runtime seccomp helper %s is not a Linux %s executable; reinstall the matching runtime", helper, runtime.GOARCH)
 	}
 	return helper, nil
+}
+
+// checkNoNetwork makes sure the sandbox has no network of its own: connecting must fail at once
+// with want. 192.0.2.1 is reserved for documentation, so nothing answers there.
+func checkNoNetwork(want syscall.Errno) error {
+	conn, err := net.DialTimeout("tcp", "192.0.2.1:9", 2*time.Second)
+	if err == nil {
+		conn.Close()
+	}
+	if !errors.Is(err, want) {
+		return fmt.Errorf("a connection to 192.0.2.1 returned %v, expected %s", err, want)
+	}
+	return nil
+}
+
+// checkHidden makes sure srt hides path, which everyone may read on the host: opening it must fail
+// with want.
+func checkHidden(path string, want syscall.Errno) error {
+	file, err := os.Open(path)
+	if err == nil {
+		file.Close()
+	}
+	if !errors.Is(err, want) {
+		return fmt.Errorf("opening %s returned %v, expected %s", path, err, want)
+	}
+	return nil
 }
 
 // checkSandboxStatus checks inherited process restrictions, not a particular filter count:

@@ -1,15 +1,18 @@
 [sandbox]
-# bob runs OpenCode on this machine under Anthropic's sandbox-runtime (Linux, needs bwrap, socat
-# and Node.js 22.12+): little of the host readable, with private application data,
+# bob runs OpenCode on this machine under Anthropic's sandbox-runtime (needs Node.js 22.12+, and
+# on Linux bwrap and socat): little of the host readable, with private application data,
 # and no network but the provider and MCP hosts in this file, through sandbox-runtime's proxies.
-# sandbox-runtime's dist/cli.js. Default: the copy installed with bob-manager
+# On macOS, for development only, the sandbox also reaches every loopback port of the Mac.
+# Relative paths in this section count from this file's folder; ~/ is your home directory.
+# sandbox-runtime 0.0.81's dist/cli.js. Default: the copy installed with bob-manager
 # (../lib/sandbox-runtime beside it, as the RPM has it).
 # runtime = "/path/to/node_modules/@anthropic-ai/sandbox-runtime/dist/cli.js"
 # The OpenCode executable, which must be release 1.18.35, the one the sandbox policy is tested
 # with; a bare name is looked up on PATH. Default: the OpenCode installed with bob-manager
 # (../libexec/opencode beside it, as the RPM has it), else "opencode" on PATH.
 # opencode = "/opt/opencode/opencode"
-# Private storage (mode 0700) for sessions, cache, state and generated policy, one per user.
+# Private storage (mode 0700) for sessions, cache, state and generated policy, one per user. It
+# serves one bob at a time.
 # Default: "$XDG_DATA_HOME/bob/home". Keep it off NFS: sessions live in SQLite.
 # home = "/var/tmp/bob-home"
 # Address the GUI reaches OpenCode on. Default: "127.0.0.1" (host-only access).
@@ -23,7 +26,8 @@ bind_address = "127.0.0.1"
 # Model provider's API URL, including its API path. Required, with no default.
 # The sandbox reaches this host and port only, through bob-manager; URL path restrictions must
 # be enforced by the server.
-# Replace this placeholder with your provider or gateway URL.
+# Replace this placeholder with your provider or gateway URL. Give the host its full name, with
+# the domain; localhost or 127.0.0.1 stands for this machine.
 base_url = "https://ai-provider.example.com/api/"
 # Model ID offered by the provider. Default: "Qwen3.8-27B".
 model = "Qwen3.8-27B"
@@ -39,10 +43,11 @@ model = "Qwen3.8-27B"
 # output_limit = 32768
 
 # Name each MCP through its table key; add more tables for additional servers.
-# The name is used unchanged in OpenCode's mcp configuration.
+# The name can only have letters, digits, - and _; OpenCode calls the server's tools <name>_<tool>.
 # [mcp.bec_mcp]
 # Required HTTP(S) MCP endpoint. The sandbox reaches this host and port only, through bob-manager.
-# localhost or 127.0.0.1 stands for this machine, so a server listening on 127.0.0.1 works.
+# localhost or 127.0.0.1 stands for this machine, so a server listening on 127.0.0.1 works. This
+# machine's own host name does not: sandbox-runtime refuses it. Other hosts need their full name.
 # url = "http://localhost:19000/mcp"
 # Optional GUI plugin that adds views for this server's tools, such as "bec". Each server names
 # at most one; the GUI makes one instance of it per server, which users can switch off there.
@@ -51,9 +56,9 @@ model = "Qwen3.8-27B"
 # To let bob start a host HTTP MCP server, keep url and add host_command below.
 # host_command executes OUTSIDE the sandbox, without shell parsing.
 # It must stay in the foreground. Bob waits for its TCP port and stops its process group on exit.
-# The URL must name this machine as localhost or 127.0.0.1. OpenCode reaches it as
+# The URL must name this machine as localhost or 127.0.0.1. On Linux, OpenCode reaches it as
 # localhost4.localdomain4, which RHEL's /etc/hosts maps to 127.0.0.1, so the server must accept
-# that Host header.
+# that Host header; on macOS it reaches it as 127.0.0.1.
 # The command inherits bob's launch directory; use an installed server executable.
 # host_command = ["/path/to/bec-mcp-server", "--transport", "streamable-http", "--port", "19000", "--allow-unauthenticated", "--allowed-hosts", "localhost4.localdomain4:19000"]
 # Host MCP dependencies and service access belong on the host, not in the sandbox.

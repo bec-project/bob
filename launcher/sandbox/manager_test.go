@@ -5,11 +5,14 @@ import (
 	"encoding/binary"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
 	"runtime"
+	"strconv"
 	"strings"
+	"syscall"
 	"testing"
 	"time"
 )
@@ -47,6 +50,9 @@ exit 3
 		t.Fatal(err)
 	}
 	if err := os.WriteFile(srt, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(root, "srt", "package.json"), []byte(`{"version":"`+pinnedSRTVersion+`"}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	architecture := "x64"
@@ -129,6 +135,87 @@ func TestStartReportsASandboxThatExitsAndCleansUp(t *testing.T) {
 	}
 }
 
+func TestStartRefusesAnotherSandboxRuntime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	if err := os.WriteFile(filepath.Join(root, "srt", "package.json"), []byte(`{"version":"0.0.82"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "is not the release bob's sandbox was checked with") {
+		t.Fatalf("Start = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "args")); err == nil {
+		t.Fatal("ran a sandbox-runtime bob's settings were not checked with")
+	}
+}
+
+func TestSandboxEndsWithSandboxRuntime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	// A sandbox-runtime that dies and leaves a process that has its output open, as OpenCode does.
+	script := `#!/bin/sh
+if [ "$1" = --version ]; then printf 'v22.12.0\n'; exit 0; fi
+printf '%s' "$$" > "` + root + `/group"
+/bin/sleep 60 &
+exit 3
+`
+	if err := os.WriteFile(filepath.Join(root, "node"), []byte(script), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "OpenCode exited before becoming ready") {
+		t.Fatalf("Start = %v", err)
+	}
+	group, err := os.ReadFile(filepath.Join(root, "group"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, err := strconv.Atoi(string(group))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exited, err := inspectHostMCPGroup(context.Background(), pid); err != nil || !exited {
+		syscall.Kill(-pid, syscall.SIGKILL)
+		t.Fatalf("a process outlived sandbox-runtime: %v", err)
+	}
+}
+
+func TestHomeServesOneBobAtATime(t *testing.T) {
+	options, root := fakeSandbox(t)
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	other, err := lockHome(options.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	policy, err := prepareOpenCodePolicy(options.Home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(policy.directory)
+	if err != nil {
+		t.Fatal(err)
+	}
+	owner := fmt.Sprintf("another bob uses it (process %d on ", os.Getpid())
+	if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), owner) {
+		t.Fatalf("Start on a home in use = %v", err)
+	}
+	if after, err := os.Stat(policy.directory); err != nil || !os.SameFile(before, after) {
+		t.Fatalf("replaced the policy of a running sandbox: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(root, "args")); err == nil {
+		t.Fatal("started sandbox-runtime on a home in use")
+	}
+	other.Close()
+	for range 2 { // A failed start must give the home back.
+		if _, err := (&Manager{}).Start(ctx, options); err == nil || !strings.Contains(err.Error(), "fake srt") {
+			t.Fatalf("Start on a free home = %v", err)
+		}
+	}
+}
+
 func TestCheckFollowsTheSandboxAndItsHostMCPServers(t *testing.T) {
 	if err := (&Manager{}).Check(context.Background()); !errors.Is(err, ErrStopped) {
 		t.Errorf("Check without a sandbox = %v", err)
@@ -159,6 +246,7 @@ func TestConnectionTellsWhereTheHostReachesEachMCPServer(t *testing.T) {
 	}{
 		{MCPServer{URL: "http://127.0.0.1:8000/mcp"}, "http://127.0.0.1:8000/mcp"},
 		{MCPServer{URL: "http://localhost:8015/mcp"}, "http://127.0.0.1:8015/mcp"},
+		{MCPServer{URL: "http://LocalHost/mcp"}, "http://127.0.0.1/mcp"},
 		{MCPServer{URL: "https://mcp.example/tools"}, "https://mcp.example/tools"},
 	} {
 		if got := hostMCPURL(test.server); got != test.want {
